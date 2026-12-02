@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ApiError, apiClient } from '../api/client'
+import { ApiError } from '../api/client'
+import { useAuthStore } from '../stores/authStore'
 
+const authStore = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const registering = computed(() => route.name === 'register')
@@ -31,12 +33,18 @@ async function submit() {
   if (Object.values(errors).some(Boolean)) return
   pending.value = true
   try {
-    const result = await apiClient.post<{ token: string }>(
-      registering.value ? '/auth/register' : '/auth/login',
-      registering.value ? { name, email, password } : { email, password },
-    )
-    sessionStorage.setItem('task-scheduler-token', result.token)
-    await router.push({ name: 'overview' })
+    if (registering.value) {
+      await authStore.register(name, email, password)
+    } else {
+      await authStore.login(email, password)
+    }
+
+    const redirect = route.query.redirect
+    if (typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//')) {
+      await router.push(redirect)
+    } else {
+      await router.push({ name: 'overview' })
+    }
   } catch (error: unknown) {
     if (error instanceof ApiError && registering.value && error.status === 409) {
       errors.email = 'Diese E-Mail-Adresse ist bereits registriert.'
@@ -91,7 +99,12 @@ async function submit() {
       </form>
       <p class="switch">
         {{ registering ? 'Schon ein Konto?' : 'Noch kein Konto?' }}
-        <RouterLink :to="{ name: registering ? 'login' : 'register' }">
+        <RouterLink
+          :to="{
+            name: registering ? 'login' : 'register',
+            query: typeof route.query.redirect === 'string' ? { redirect: route.query.redirect } : undefined,
+          }"
+        >
           {{ registering ? 'Anmelden' : 'Registrieren' }}
         </RouterLink>
       </p>

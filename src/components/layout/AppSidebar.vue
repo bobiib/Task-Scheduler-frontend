@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '../../stores/authStore'
 
 const route = useRoute()
+const router = useRouter()
+const authStore = useAuthStore()
 
 const navItems = [
   { name: 'Übersicht', path: '/', icon: 'dashboard' },
@@ -10,6 +13,11 @@ const navItems = [
   { name: 'Labels', path: '/labels', icon: 'labels' },
   { name: 'Team', path: '/team', icon: 'team' },
 ]
+
+async function handleLogout() {
+  await authStore.logout()
+  await router.push({ name: 'login' })
+}
 </script>
 
 <template>
@@ -68,13 +76,15 @@ const navItems = [
 
     <div class="sidebar-footer">
       <div class="user-card">
-        <div class="user-avatar">LB</div>
+        <div class="user-avatar">{{ authStore.user?.initials ?? '?' }}</div>
         <div class="user-details">
-          <div class="user-name">Liam Bruno</div>
-          <div class="user-role">Benutzerkonto</div>
+          <div class="user-name">{{ authStore.user?.name ?? 'Benutzer' }}</div>
+          <div class="user-role">{{ authStore.user?.email ?? 'Benutzerkonto' }}</div>
         </div>
-        <span class="user-chevron">⌵</span>
       </div>
+      <button class="logout-btn" type="button" @click="handleLogout">
+        Abmelden
+      </button>
     </div>
   </aside>
 </template>
@@ -179,6 +189,9 @@ const navItems = [
 .sidebar-footer {
   margin-top: auto;
   padding-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .user-card {
@@ -188,7 +201,6 @@ const navItems = [
   background-color: var(--sidebar-card-bg);
   padding: 10px 12px;
   border-radius: 14px;
-  cursor: pointer;
   border: 1px solid rgba(255, 255, 255, 0.05);
 }
 
@@ -203,10 +215,19 @@ const navItems = [
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .user-details {
   flex: 1;
+  min-width: 0;
+}
+
+.user-name,
+.user-role {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .user-name {
@@ -220,8 +241,22 @@ const navItems = [
   font-size: 0.7rem;
 }
 
-.user-chevron {
-  color: #64748B;
-  font-size: 0.8rem;
+.logout-btn {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background-color: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--sidebar-text);
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.logout-btn:hover {
+  color: #FFFFFF;
+  background-color: rgba(239, 68, 68, 0.16);
+  border-color: rgba(239, 68, 68, 0.4);
 }
 </style>

@@ -16,9 +16,13 @@ export class ApiError extends Error {
 
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
     const url = `${BASE_URL}${endpoint}`
-    const headers = {
-        'Content-Type': 'application/json',
-        ...(options.headers || {})
+    const token = sessionStorage.getItem('task-scheduler-token')
+    const headers = new Headers(options.headers)
+    if (!headers.has('Content-Type')) {
+        headers.set('Content-Type', 'application/json')
+    }
+    if (token && !headers.has('Authorization')) {
+        headers.set('Authorization', `Bearer ${token}`)
     }
 
     const response = await fetch(url, { ...options, headers })

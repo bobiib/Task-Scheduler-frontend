@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useAuthStore } from '../../stores/authStore'
+
+const authStore = useAuthStore()
 
 const formattedDate = computed(() => {
-  const options: Intl.DateTimeFormatOptions = { 
-    weekday: 'long', 
-    day: 'numeric', 
-    month: 'long', 
-    year: 'numeric' 
+  const options: Intl.DateTimeFormatOptions = {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
   }
   return new Intl.DateTimeFormat('de-DE', options).format(new Date())
 })
@@ -27,9 +30,8 @@ const formattedDate = computed(() => {
       </button>
 
       <div class="profile-pill">
-        <div class="profile-avatar">LB</div>
-        <span class="profile-name">Liam</span>
-        <span class="profile-chevron">⌵</span>
+        <div class="profile-avatar">{{ authStore.user?.initials ?? '?' }}</div>
+        <span class="profile-name">{{ authStore.user?.name ?? 'Benutzer' }}</span>
       </div>
     </div>
   </header>
@@ -90,12 +92,6 @@ const formattedDate = computed(() => {
   border: 1px solid var(--border-color);
   padding: 4px 12px 4px 4px;
   border-radius: 20px;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.profile-pill:hover {
-  background-color: #F1F5F9;
 }
 
 .profile-avatar {
@@ -115,10 +111,5 @@ const formattedDate = computed(() => {
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--text-primary);
-}
-
-.profile-chevron {
-  font-size: 0.75rem;
-  color: var(--text-muted);
 }
 </style>
