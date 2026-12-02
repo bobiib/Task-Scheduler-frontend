@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import type { Task } from '../types/task'
 import { useTaskStore } from '../stores/taskStore'
 import { useLabelStore } from '../stores/labelStore'
@@ -11,13 +11,6 @@ import TaskDetailDrawer from '../components/tasks/TaskDetailDrawer.vue'
 const taskStore = useTaskStore()
 const labelStore = useLabelStore()
 const teamStore = useTeamStore()
-
-onMounted(() => {
-  loadWeek()
-  if (taskStore.tasks.length === 0) taskStore.fetchTasks()
-  if (labelStore.labels.length === 0) labelStore.fetchLabels()
-  if (teamStore.users.length === 0) teamStore.fetchTeams()
-})
 
 const isModalOpen = ref(false)
 const isDrawerOpen = ref(false)
@@ -44,6 +37,30 @@ const timeSlots = [
   '13:00', '14:00', '15:00', '16:00', '17:00', '18:00'
 ]
 
+const now = ref(new Date())
+const todayIso = computed(() => toIsoDate(now.value))
+const currentTime = computed(() => {
+  const minutes = now.value.getMinutes()
+  const slot = `${String(now.value.getHours()).padStart(2, '0')}:00`
+  return { slot, position: `${minutes / 60 * 100}%`, label: `${slot.slice(0, 2)}:${String(minutes).padStart(2, '0')}` }
+})
+let clock: ReturnType<typeof setTimeout> | undefined
+
+function updateClock() {
+  now.value = new Date()
+  clock = setTimeout(updateClock, 60_000 - now.value.getTime() % 60_000)
+}
+
+onMounted(() => {
+  updateClock()
+  loadWeek()
+  if (taskStore.tasks.length === 0) taskStore.fetchTasks()
+  if (labelStore.labels.length === 0) labelStore.fetchLabels()
+  if (teamStore.users.length === 0) teamStore.fetchTeams()
+})
+
+onUnmounted(() => clearTimeout(clock))
+
 // Montag der aktuellen Woche
 const startOfWeek = computed(() => {
   const d = new Date(currentDate.value)
@@ -62,7 +79,6 @@ const weekDays = computed(() => {
   }> = []
 
   const monday = new Date(startOfWeek.value)
-  const todayIso = toIsoDate(new Date())
   const weekdayNames = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
 
   for (let i = 0; i < 7; i++) {
@@ -79,7 +95,7 @@ const weekDays = computed(() => {
       isoDate,
       name: weekdayNames[i] ?? '',
       formatted,
-      isToday: isoDate === todayIso
+      isToday: isoDate === todayIso.value
     })
   }
   return days
@@ -183,11 +199,9 @@ const filteredTasks = computed(() => {
 // Tasks nach Tag und Uhrzeit zuordnen
 function getTasksForSlot(dayIsoDate: string, slotTime: string): Task[] {
   const slotHour = slotTime.slice(0, 2)
-  const todayIso = toIsoDate(new Date())
-
   return filteredTasks.value.filter(task => {
     const isMatchingDay = task.dueDate === dayIsoDate || 
-      (dayIsoDate === todayIso && task.dueDate === 'Heute')
+      (dayIsoDate === todayIso.value && task.dueDate === 'Heute')
 
     if (!isMatchingDay) return false
 
@@ -325,6 +339,12 @@ function getLabelColor(task: Task): string {
             class="slot-cell"
             :class="{ 'today-col': day.isToday }"
           >
+            <div v-if="day.isToday && slot === currentTime.slot" class="now-line" :style="{ top: currentTime.position }">
+              <time class="now-time" :datetime="currentTime.label" :aria-label="'Aktuelle Uhrzeit: ' + currentTime.label">
+                {{ currentTime.label }}
+              </time>
+            </div>
+
             <!-- Task-Karten in diesem Slot -->
             <div 
               v-for="task in getTasksForSlot(day.isoDate, slot)" 
@@ -639,6 +659,7 @@ function getLabelColor(task: Task): string {
 }
 
 .slot-cell {
+  position: relative;
   border-right: 1px solid var(--bg-main);
   padding: 6px;
   min-width: 0;
@@ -655,6 +676,28 @@ function getLabelColor(task: Task): string {
 
 .slot-cell.today-col {
   background: #FDFDFF;
+}
+
+.now-line {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 0;
+  height: 2px;
+  background: var(--primary);
+  pointer-events: none;
+}
+.now-time {
+  position: absolute;
+  inset-inline-end: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--primary);
+  color: #fff;
+  font-size: .68rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Task Kacheln */
