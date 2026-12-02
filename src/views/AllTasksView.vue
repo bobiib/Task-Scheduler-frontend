@@ -193,7 +193,7 @@ function deleteTask(id: number) {
           </div>
 
           <div role="cell">
-            <div class="date-chip" :class="{ urgent: t.isDueToday }">
+            <div class="date-chip" :class="{ urgent: t.isDueToday && !t.completed }">
               <span>{{ t.dueDate }}{{ t.dueTime ? ` · ${t.dueTime.slice(0, 5)}` : '' }}</span>
             </div>
           </div>
@@ -358,10 +358,12 @@ function deleteTask(id: number) {
   color: var(--text-secondary);
   font-size: .83rem;
   cursor: pointer;
+  transition: background-color 140ms ease;
 }
 .task-table-row:last-child { border-radius: 0 0 9px 9px; }
 .task-table-row:hover, .task-table-row:focus-within { background: #f4f7f5; }
-.task-table-row.is-completed .task-row-title { color: var(--text-secondary); text-decoration: line-through; }
+.task-table-row.is-completed { background: var(--primary-light); }
+.task-table-row.is-completed .task-row-title { color: var(--text-secondary); }
 
 .task-row-title {
   color: var(--text-primary);
@@ -387,7 +389,7 @@ function deleteTask(id: number) {
   font-size: .63rem;
   font-weight: 700;
 }
-.status-badge.done { color: var(--primary); }
+.status-badge.done { color: var(--primary-hover); font-weight: 650; }
 .row-check-button {
   display: grid;
   place-items: center;
@@ -398,7 +400,7 @@ function deleteTask(id: number) {
   color: transparent;
 }
 .row-check-button:hover { color: var(--primary); border-color: var(--primary); }
-.row-check-button.checked { color: var(--primary); background: var(--primary-light); border-color: var(--primary); }
+.row-check-button.checked { color: #fff; background: var(--primary); border-color: var(--primary); }
 
 @media (max-width: 1060px) {
   .task-table-head, .task-table-row { column-gap: 8px; padding-inline: 10px; }
@@ -424,5 +426,8 @@ function deleteTask(id: number) {
   .page-header { margin-bottom: 16px; }
   .search-box { flex-basis: 100%; max-width: none; }
   .quick-views { gap: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .task-table-row { transition: none; }
 }
 </style>

@@ -54,7 +54,10 @@ const dueDateLabel = computed(() => {
     @click="emit('click', props.task)"
   >
     <div class="card-header">
-      <h3 class="task-title">{{ props.task.title }}</h3>
+      <div>
+        <h3 class="task-title">{{ props.task.title }}</h3>
+        <span v-if="props.task.completed" class="task-completion">Erledigt</span>
+      </div>
 
       <button 
         type="button" 
@@ -69,7 +72,7 @@ const dueDateLabel = computed(() => {
       </button>
     </div>
 
-    <div class="due-row" :class="{ 'due-today': isDueToday }">
+    <div class="due-row" :class="{ 'due-today': isDueToday && !props.task.completed }">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
         <rect x="3" y="4" width="18" height="18" rx="2"></rect>
         <line x1="3" y1="10" x2="21" y2="10"></line>
@@ -126,6 +129,7 @@ const dueDateLabel = computed(() => {
   min-width: 0;
   overflow-wrap: anywhere;
   background: #fff;
+  transition: background-color 140ms ease;
   border: 1px solid var(--border-color);
   border-radius: 12px;
   padding: 20px;
@@ -139,12 +143,14 @@ const dueDateLabel = computed(() => {
 }
 
 .task-card.is-completed {
-  background-color: #e9edf2;
+  background-color: var(--primary-light);
 }
 
 .task-card.is-completed .task-title {
-  text-decoration: line-through;
+  color: var(--text-secondary);
 }
+
+.task-completion { color: var(--primary-hover); font-size: .75rem; font-weight: 650; }
 
 .card-header {
   gap: 8px;
@@ -319,5 +325,8 @@ const dueDateLabel = computed(() => {
 .more-btn:hover {
   color: var(--text-primary);
   background-color: var(--bg-main);
+}
+@media (prefers-reduced-motion: reduce) {
+  .task-card { transition: none; }
 }
 </style>

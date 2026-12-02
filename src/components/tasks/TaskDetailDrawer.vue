@@ -117,7 +117,7 @@ function calculateReminderTime(dueDateStr: string, dueTimeStr: string | null | u
           <div class="detail-item">
             <span class="detail-label">Status</span>
             <strong class="detail-value" :class="task.completed ? 'status-done' : 'status-open'">
-              {{ task.completed ? 'Abgeschlossen' : 'Offen' }}
+              {{ task.completed ? 'Erledigt' : 'Offen' }}
             </strong>
           </div>
 
@@ -166,7 +166,7 @@ function calculateReminderTime(dueDateStr: string, dueTimeStr: string | null | u
         <button type="button" class="secondary-button" @click="emit('edit', task)">Bearbeiten</button>
         <button 
           type="button" 
-          class="primary-button" 
+          :class="task.completed ? 'secondary-button' : 'primary-button'"
           @click="emit('toggle', task.instanceId)"
         >
           {{ task.completed ? 'Wieder öffnen' : 'Als erledigt markieren' }}

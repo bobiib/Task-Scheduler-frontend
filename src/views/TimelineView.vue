@@ -338,13 +338,14 @@ function getLabelColor(task: Task): string {
             >
               <div class="card-main">
                 <span class="card-title">{{ task.title }}</span>
-                <span v-if="task.completed" class="completed-check">
-                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3">
-                    <polyline points="20 6 9 17 4 12"></polyline>
-                  </svg>
-                </span>
               </div>
 
+              <div v-if="task.completed" class="completed-check">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path d="m5 12 4 4L19 6" />
+                </svg>
+                Erledigt
+              </div>
               <div class="card-meta">
                 <span class="time-badge">
                   <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2">
@@ -677,12 +678,10 @@ function getLabelColor(task: Task): string {
 }
 
 .timeline-card.is-completed {
-  opacity: 0.65;
-  background: var(--bg-main);
+  background: var(--primary-light);
 }
 
 .timeline-card.is-completed .card-title {
-  text-decoration: line-through;
   color: var(--text-secondary);
 }
 
@@ -744,8 +743,13 @@ function getLabelColor(task: Task): string {
 }
 
 .completed-check {
-  color: #10B981;
-  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 2px;
+  color: var(--primary-hover);
+  font-size: .7rem;
+  font-weight: 650;
 }
 
 .card-meta {
