@@ -40,7 +40,8 @@ import AppSidebar from './AppSidebar.vue'
   position: relative;
   isolation: isolate;
 }
-.layout-content:has([data-overview-background])::before {
+.layout-content:has([data-overview-background])::before,
+.layout-content:has([data-overview-background])::after {
   position: absolute;
   z-index: -1;
   inset: 0;
@@ -48,12 +49,14 @@ import AppSidebar from './AppSidebar.vue'
   content: "";
 }
 .layout-content:has([data-overview-background="texture"])::before {
-  background:
-    radial-gradient(circle, #79908540 0.65px, transparent 1px) 0 0 / 8px 8px,
-    linear-gradient(145deg, #eef3ef, #e6efe9);
+  background: linear-gradient(145deg, #eef3ef, #e6efe9);
   mask-image: radial-gradient(ellipse at 83% 88%, #000 0%, transparent 72%);
 }
-.layout-content:has([data-overview-background="motion"])::before {
+.layout-content:has([data-overview-background="texture"], [data-overview-background="combined"])::after {
+  background: radial-gradient(circle, #79908540 0.65px, transparent 1px) 0 0 / 8px 8px;
+  mask-image: radial-gradient(ellipse at 83% 88%, #000 0%, transparent 72%);
+}
+.layout-content:has([data-overview-background="motion"], [data-overview-background="combined"])::before {
   background:
     radial-gradient(ellipse at 98% 78%, #c9dfd2 0%, transparent 49%),
     radial-gradient(ellipse at 10% 100%, #dce5d0 0%, transparent 52%);
@@ -65,7 +68,7 @@ import AppSidebar from './AppSidebar.vue'
   to { background-position: 90% 90%, 5% 80%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .layout-content:has([data-overview-background="motion"])::before { animation: none; }
+  .layout-content:has([data-overview-background="motion"], [data-overview-background="combined"])::before { animation: none; }
 }
 @media (max-width: 680px) {
   .layout-wrapper { flex-direction: column; }

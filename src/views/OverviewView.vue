@@ -11,10 +11,11 @@ const dateKey = today.toLocaleDateString('sv-SE')
 const dateTitle = new Intl.DateTimeFormat('de-DE', { dateStyle: 'full' }).format(today)
 const dueDateFormat = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short' })
 const showCompleted = ref(false)
-const backgroundStyle = ref(sessionStorage.getItem('overview-background') === 'motion' ? 'motion' : 'texture')
+const savedBackground = sessionStorage.getItem('overview-background')
+const backgroundStyle = ref(savedBackground === 'texture' || savedBackground === 'motion' ? savedBackground : 'combined')
 
 function changeBackground(event: Event) {
-  backgroundStyle.value = (event.target as HTMLSelectElement).value === 'motion' ? 'motion' : 'texture'
+  backgroundStyle.value = (event.target as HTMLSelectElement).value
   sessionStorage.setItem('overview-background', backgroundStyle.value)
 }
 
@@ -112,6 +113,7 @@ onMounted(() => {
 
       <div class="overview-actions">
         <select class="background-picker" aria-label="Hintergrund" :value="backgroundStyle" @change="changeBackground">
+          <option value="combined">Textur + Bewegung</option>
           <option value="texture">Textur</option>
           <option value="motion">Bewegung</option>
         </select>
