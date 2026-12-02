@@ -31,7 +31,10 @@ import AppHeader from './AppHeader.vue'
 
 .layout-content {
   flex: 1;
-  padding: 32px;
+  padding: clamp(18px, 3.5vw, 48px);
   overflow-y: auto;
+}
+@media (max-width: 680px) {
+  .layout-wrapper { flex-direction: column; }
 }
 </style>

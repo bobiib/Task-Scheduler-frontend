@@ -125,8 +125,8 @@ const dueDateLabel = computed(() => {
 .task-card {
   min-width: 0;
   overflow-wrap: anywhere;
-  background: #FFFFFF;
-  border: 1px solid #E2E8F0;
+  background: #fff;
+  border: 1px solid #d9e2dc;
   border-radius: 12px;
   padding: 20px;
   display: flex;
@@ -203,7 +203,7 @@ const dueDateLabel = computed(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #FFFFFF;
+  background: #fff;
 }
 
 .checkbox-btn:hover {
@@ -218,7 +218,7 @@ const dueDateLabel = computed(() => {
 .task-title {
   font-size: 1.05rem;
   font-weight: 700;
-  color: #1E293B;
+  color: #202b25;
   line-height: 1.35;
 }
 
@@ -227,7 +227,7 @@ const dueDateLabel = computed(() => {
   align-items: center;
   gap: 6px;
   font-size: 0.8rem;
-  color: #64748B;
+  color: #53635a;
   font-weight: 500;
   margin-bottom: 12px;
 }
@@ -252,10 +252,10 @@ const dueDateLabel = computed(() => {
   gap: 5px;
   padding: 4px 9px;
   background-color: #F8FAFC;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #d9e2dc;
   border-radius: 8px;
   font-size: 0.75rem;
-  color: #64748B;
+  color: #53635a;
   font-weight: 500;
 }
 
@@ -290,8 +290,8 @@ const dueDateLabel = computed(() => {
   flex-shrink: 0;
   width: 26px;
   height: 26px;
-  background: #5243E0;
-  color: #FFFFFF;
+  background: #245e48;
+  color: #fff;
   font-size: 0.7rem;
   font-weight: 700;
   border-radius: 50%;
@@ -308,7 +308,7 @@ const dueDateLabel = computed(() => {
 
 .more-btn {
   flex-shrink: 0;
-  color: #94A3B8;
+  color: #66756d;
   padding: 4px;
   border-radius: 6px;
   display: flex;
@@ -317,7 +317,7 @@ const dueDateLabel = computed(() => {
 }
 
 .more-btn:hover {
-  color: #1E293B;
+  color: #202b25;
   background-color: #F1F5F9;
 }
 </style>

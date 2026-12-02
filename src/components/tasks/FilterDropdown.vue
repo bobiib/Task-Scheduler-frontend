@@ -107,16 +107,17 @@ const isActive = computed(() => props.modelValue !== 'Alle')
     <div v-if="isOpen" class="dropdown-menu">
       <div v-for="group in menuGroups" :key="group.name" class="group-wrapper">
         <div v-if="group.name" class="group-title">{{ group.name }}</div>
-        <div
+        <button
           v-for="option in group.options"
+          type="button"
           :key="option.value"
           class="dropdown-item"
           :class="{ selected: modelValue === option.value }"
           @click="selectOption(option.value)"
         >
           <span>{{ option.label }}</span>
-          <span v-if="modelValue === option.value" class="check-mark">✓</span>
-        </div>
+          <svg v-if="modelValue === option.value" aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m3.5 8 3 3 6-6"/></svg>
+        </button>
       </div>
     </div>
   </div>
@@ -129,10 +130,10 @@ const isActive = computed(() => props.modelValue !== 'Alle')
 }
 
 .dropdown-trigger {
-  height: 40px;
+  height: 38px;
   padding: 0 13px;
-  border-radius: 10px;
-  border: 1px solid #E2E8F0;
+  border-radius: 6px;
+  border: 1px solid #d9e2dc;
   background-color: #F8FAFC;
   color: #334155;
   font-size: 0.84rem;
@@ -148,15 +149,15 @@ const isActive = computed(() => props.modelValue !== 'Alle')
 }
 
 .dropdown-trigger:hover {
-  background-color: #FFFFFF;
+  background-color: #fff;
   border-color: #CBD5E1;
 }
 
 .dropdown-trigger.is-open,
 .dropdown-trigger:focus-visible {
-  background-color: #FFFFFF;
-  border-color: #5243E0;
-  box-shadow: 0 0 0 3px rgba(82, 67, 224, 0.12);
+  background-color: #fff;
+  border-color: #245e48;
+  box-shadow: 0 0 0 3px rgba(36, 94, 72, 0.12);
 }
 
 .dropdown-trigger.is-active {
@@ -167,7 +168,7 @@ const isActive = computed(() => props.modelValue !== 'Alle')
 }
 
 .chevron-icon {
-  color: #64748B;
+  color: #53635a;
   transition: transform 0.2s ease;
   flex-shrink: 0;
 }
@@ -187,8 +188,8 @@ const isActive = computed(() => props.modelValue !== 'Alle')
   min-width: 200px;
   max-height: 280px;
   overflow-y: auto;
-  background: #FFFFFF;
-  border: 1px solid #E2E8F0;
+  background: #fff;
+  border: 1px solid #d9e2dc;
   border-radius: 12px;
   padding: 6px;
   box-shadow: 0 12px 28px -4px rgba(15, 23, 42, 0.12), 0 4px 10px -2px rgba(15, 23, 42, 0.04);
@@ -217,12 +218,14 @@ const isActive = computed(() => props.modelValue !== 'Alle')
   padding: 4px 10px 2px 10px;
   font-size: 0.7rem;
   font-weight: 700;
-  color: #94A3B8;
+  color: #66756d;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
 .dropdown-item {
+  width: 100%;
+  text-align: left;
   display: flex;
   align-items: center;
   justify-content: space-between;

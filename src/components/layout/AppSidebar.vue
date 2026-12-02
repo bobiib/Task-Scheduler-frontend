@@ -22,12 +22,10 @@ const navItems = [
       </div>
       <div class="brand-info">
         <div class="brand-title">Task Scheduler</div>
-        <div class="brand-subtitle">Workspace</div>
       </div>
     </div>
 
     <div class="nav-section">
-      <span class="section-label">WORKSPACE</span>
       <nav class="nav-list">
         <RouterLink
           v-for="item in navItems"
@@ -66,162 +64,42 @@ const navItems = [
       </nav>
     </div>
 
-    <div class="sidebar-footer">
-      <div class="user-card">
-        <div class="user-avatar">LB</div>
-        <div class="user-details">
-          <div class="user-name">Liam Bruno</div>
-          <div class="user-role">Benutzerkonto</div>
-        </div>
-        <span class="user-chevron">⌵</span>
-      </div>
-    </div>
   </aside>
 </template>
 
 <style scoped>
 .sidebar {
-  width: 240px;
-  background-color: var(--sidebar-bg);
-  height: 100vh;
+  width: 214px;
+  flex-shrink: 0;
   position: sticky;
   top: 0;
-  display: flex;
-  flex-direction: column;
-  padding: 24px 16px;
-  color: var(--sidebar-text);
-  flex-shrink: 0;
+  height: 100vh;
+  padding: 23px 14px;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--border-color);
 }
-
-.sidebar-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding-bottom: 28px;
-}
-
-.logo-box {
-  width: 38px;
-  height: 38px;
-  background: linear-gradient(135deg, #5346E0 0%, #6366F1 100%);
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 4px 12px rgba(83, 70, 224, 0.4);
-}
-
-.brand-title {
-  color: #FFFFFF;
-  font-weight: 700;
-  font-size: 0.95rem;
-  line-height: 1.2;
-}
-
-.brand-subtitle {
-  color: #64748B;
-  font-size: 0.75rem;
-}
-
-.nav-section {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.section-label {
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: #475569;
-  padding-left: 12px;
-}
-
-.nav-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
+.sidebar-header, .nav-item { display: flex; align-items: center; gap: 10px; }
+.sidebar-header { padding: 0 7px; margin-bottom: 30px; }
+.logo-box { display: grid; place-items: center; width: 31px; height: 31px; border-radius: 7px; background: var(--primary); }
+.brand-title { font-size: .86rem; font-weight: 700; }
+.nav-list { display: grid; gap: 3px; }
 .nav-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  border-radius: 12px;
+  min-height: 41px;
+  padding: 0 9px;
+  border-radius: 6px;
   color: var(--sidebar-text);
+  font-size: .86rem;
   text-decoration: none;
-  font-size: 0.9rem;
-  font-weight: 500;
-  transition: all 0.2s ease;
-  border: 1px solid transparent;
+  white-space: nowrap;
 }
+.nav-icon { display: flex; }
+.nav-item:hover { background: #e5ece8; }
+.nav-item.active { background: var(--sidebar-active-bg); color: var(--sidebar-text-active); font-weight: 650; }
 
-.nav-item:hover {
-  color: #FFFFFF;
-  background-color: rgba(255, 255, 255, 0.04);
-}
-
-.nav-item.active {
-  color: var(--sidebar-text-active);
-  background-color: var(--sidebar-active-bg);
-  border-color: rgba(99, 102, 241, 0.5);
-  box-shadow: 0 0 16px rgba(99, 102, 241, 0.15);
-}
-
-.nav-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.sidebar-footer {
-  margin-top: auto;
-  padding-top: 16px;
-}
-
-.user-card {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background-color: var(--sidebar-card-bg);
-  padding: 10px 12px;
-  border-radius: 14px;
-  cursor: pointer;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.user-avatar {
-  width: 34px;
-  height: 34px;
-  background: #5243E0;
-  color: #FFF;
-  font-weight: 700;
-  font-size: 0.8rem;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.user-details {
-  flex: 1;
-}
-
-.user-name {
-  color: #FFF;
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-
-.user-role {
-  color: #64748B;
-  font-size: 0.7rem;
-}
-
-.user-chevron {
-  color: #64748B;
-  font-size: 0.8rem;
+@media (max-width: 680px) {
+  .sidebar { position: static; width: 100%; height: auto; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--border-color); }
+  .sidebar-header { margin-bottom: 8px; }
+  .nav-list { display: flex; overflow-x: auto; padding: 3px; }
+  .nav-item { min-height: 36px; gap: 5px; }
 }
 </style>

@@ -463,13 +463,12 @@ async function handleSubmit() {
 
 <template>
   <div v-if="props.isOpen" class="modal-overlay" @click.self="handleClose">
-    <div class="modal-card">
+    <div class="modal-card" role="dialog" aria-labelledby="task-modal-title" @keydown.esc.stop="handleClose">
       <div class="modal-header">
         <div>
-          <h2 class="modal-title">{{ props.task ? 'Task bearbeiten' : 'Neuer Task' }}</h2>
-          <p class="modal-subtitle">Terminierung, Wiederholung, Labels, User und Reminder definieren.</p>
+          <h2 class="modal-title" id="task-modal-title">{{ props.task ? 'Task bearbeiten' : 'Neuer Task' }}</h2>
         </div>
-        <button type="button" class="close-btn" @click="handleClose">
+        <button type="button" class="close-btn" aria-label="Schließen" @click="handleClose">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -479,8 +478,9 @@ async function handleSubmit() {
 
       <form class="modal-body" @submit.prevent="handleSubmit">
         <div class="form-group">
-          <label class="form-label">Titel</label>
+          <label class="form-label" for="task-title">Titel</label>
           <input 
+            id="task-title"
             v-model="title" 
             type="text" 
             class="form-input" 
@@ -498,47 +498,21 @@ async function handleSubmit() {
           ></textarea>
         </div>
 
-        <!-- Terminierungsart -->
         <div class="form-group">
-          <label class="form-label">Terminierungsart</label>
-          <div class="radio-group">
-            <label class="radio-label">
-              <input 
-                v-model="scheduleType" 
-                type="radio" 
-                name="scheduleType" 
-                value="date" 
-              />
-              <span>Bestimmtes Datum, z. B. 6. Dezember</span>
-            </label>
-
-            <label class="radio-label">
-              <input 
-                v-model="scheduleType" 
-                type="radio" 
-                name="scheduleType" 
-                value="week" 
-              />
-              <span>Bestimmte Woche, z. B. 1. Woche im August</span>
-            </label>
-
-            <label class="radio-label">
-              <input 
-                v-model="scheduleType" 
-                type="radio" 
-                name="scheduleType" 
-                value="weekday_in_month" 
-              />
-              <span>Wochentag im Monat, z. B. 3. Donnerstag</span>
-            </label>
-          </div>
+          <label class="form-label" for="task-schedule-type">Terminierungsart</label>
+          <select id="task-schedule-type" v-model="scheduleType" class="form-select">
+            <option value="date">Bestimmtes Datum</option>
+            <option value="week">Bestimmte Woche</option>
+            <option value="weekday_in_month">Wochentag im Monat</option>
+          </select>
         </div>
 
         <!-- 1. Terminierungsart: Bestimmtes Datum -->
         <div v-if="scheduleType === 'date'" class="form-row">
           <div class="form-group flex-1">
-            <label class="form-label">Termin</label>
+            <label class="form-label" for="task-due-date">Termin</label>
             <input 
+              id="task-due-date"
               v-model="dueDate" 
               type="date" 
               class="form-input" 
@@ -770,7 +744,6 @@ async function handleSubmit() {
   position: fixed;
   inset: 0;
   background-color: rgba(15, 23, 42, 0.5);
-  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -779,8 +752,8 @@ async function handleSubmit() {
 }
 
 .modal-card {
-  background: #FFFFFF;
-  border-radius: 20px;
+  background: #fff;
+  border-radius: 12px;
   width: 100%;
   max-width: 580px;
   max-height: 90vh;
@@ -800,20 +773,15 @@ async function handleSubmit() {
 .modal-title {
   font-size: 1.25rem;
   font-weight: 700;
-  color: #1E293B;
+  color: #202b25;
   margin: 0;
 }
 
-.modal-subtitle {
-  font-size: 0.85rem;
-  color: #64748B;
-  margin: 4px 0 0 0;
-}
 
 .close-btn {
   background: none;
   border: none;
-  color: #94A3B8;
+  color: #66756d;
   cursor: pointer;
   padding: 4px;
   border-radius: 8px;
@@ -860,7 +828,7 @@ async function handleSubmit() {
 .form-label-mini {
   font-size: 0.75rem;
   font-weight: 600;
-  color: #64748B;
+  color: #53635a;
   margin-bottom: 2px;
 }
 
@@ -872,7 +840,7 @@ async function handleSubmit() {
 
 .schedule-details-box {
   background: #F8FAFC;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #d9e2dc;
   border-radius: 12px;
   padding: 12px 14px;
   display: flex;
@@ -924,7 +892,7 @@ async function handleSubmit() {
   display: block;
   font-size: 0.8rem;
   font-weight: 600;
-  color: #64748B;
+  color: #53635a;
   margin-bottom: 8px;
 }
 
@@ -939,7 +907,7 @@ async function handleSubmit() {
   height: 36px;
   border-radius: 8px;
   border: 1px solid #CBD5E1;
-  background: #FFFFFF;
+  background: #fff;
   color: #475569;
   font-size: 0.85rem;
   font-weight: 600;
@@ -958,8 +926,8 @@ async function handleSubmit() {
 .weekday-btn.active {
   background: var(--primary);
   border-color: var(--primary);
-  color: #FFFFFF;
-  box-shadow: 0 2px 8px rgba(82, 67, 224, 0.25);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(36, 94, 72, 0.25);
 }
 
 .custom-reminder-box {
@@ -985,7 +953,7 @@ async function handleSubmit() {
 
 .custom-suffix {
   font-size: 0.85rem;
-  color: #64748B;
+  color: #53635a;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -994,12 +962,12 @@ async function handleSubmit() {
 .form-textarea,
 .form-select {
   width: 100%;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #d9e2dc;
   border-radius: 12px;
   padding: 10px 14px;
   font-size: 0.9rem;
-  color: #1E293B;
-  background: #FFFFFF;
+  color: #202b25;
+  background: #fff;
   font-family: inherit;
   outline: none;
   transition: border-color 0.2s, box-shadow 0.2s;
@@ -1009,30 +977,11 @@ async function handleSubmit() {
 .form-textarea:focus,
 .form-select:focus {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(82, 67, 224, 0.12);
+  box-shadow: 0 0 0 3px rgba(36, 94, 72, 0.12);
 }
 
-.radio-group {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 4px;
-}
 
-.radio-label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 0.85rem;
-  color: #334155;
-  cursor: pointer;
-}
 
-.radio-label input[type="radio"] {
-  accent-color: var(--primary);
-  width: 16px;
-  height: 16px;
-}
 
 .form-error {
   margin: 0 0 12px;
@@ -1055,15 +1004,15 @@ async function handleSubmit() {
   border-radius: 12px;
   font-size: 0.9rem;
   font-weight: 600;
-  color: #64748B;
+  color: #53635a;
   background: #F8FAFC;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #d9e2dc;
   transition: all 0.2s;
 }
 
 .btn-secondary:hover {
   background: #F1F5F9;
-  color: #1E293B;
+  color: #202b25;
 }
 
 .btn-primary {
@@ -1071,14 +1020,14 @@ async function handleSubmit() {
   border-radius: 12px;
   font-size: 0.9rem;
   font-weight: 600;
-  color: #FFFFFF;
+  color: #fff;
   background: var(--primary);
   transition: all 0.2s;
-  box-shadow: 0 4px 14px rgba(82, 67, 224, 0.3);
+  box-shadow: 0 4px 14px rgba(36, 94, 72, 0.3);
 }
 
 .btn-primary:hover {
   background: var(--primary-hover);
-  box-shadow: 0 6px 20px rgba(82, 67, 224, 0.4);
+  box-shadow: 0 6px 20px rgba(36, 94, 72, 0.4);
 }
 </style>
