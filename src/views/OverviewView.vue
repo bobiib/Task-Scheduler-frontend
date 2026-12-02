@@ -2,26 +2,67 @@
 import { computed, ref, onMounted } from 'vue'
 import type { Task } from '../types/task'
 import { useTaskStore } from '../stores/taskStore'
-import TaskCard from '../components/tasks/TaskCard.vue'
 import TaskDetailDrawer from '../components/tasks/TaskDetailDrawer.vue'
 import TaskModal from '../components/tasks/TaskModal.vue'
 
-import FilterDropdown from '../components/tasks/FilterDropdown.vue'
-import { useTaskFilters } from '../composables/useTaskFilters'
-
 const taskStore = useTaskStore()
-const {
-  searchQuery, selectedStatus, selectedLabel, selectedAssignee, selectedTimeframe,
-  labelOptions, assigneeGroups, timeframeOptions, hasActiveFilters,
-  resetFilters, loadFilterOptions, filteredTasks,
-} = useTaskFilters()
 const today = new Date()
 const dateKey = today.toLocaleDateString('sv-SE')
 const dateTitle = new Intl.DateTimeFormat('de-DE', { dateStyle: 'full' }).format(today)
-const todayCount = computed(() =>
-  taskStore.openTasks.filter(task => task.dueDate === dateKey || task.dueDate === 'Heute').length
-)
-const currentView = ref<'grid' | 'list'>('grid')
+const dueDateFormat = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short' })
+const showCompleted = ref(false)
+
+function taskDate(task: Task) {
+  return task.dueDate === 'Heute' ? dateKey : task.dueDate
+}
+
+function compareDeadlines(a: Task, b: Task) {
+  return taskDate(a).localeCompare(taskDate(b)) ||
+    (a.dueTime || '23:59').localeCompare(b.dueTime || '23:59')
+}
+
+function deadlineLabel(task: Task, group: string) {
+  const time = task.dueTime?.slice(0, 5)
+  if (group === 'today') return time || 'Heute'
+  const date = new Date(`${taskDate(task)}T12:00:00`)
+  const day = Number.isNaN(date.getTime()) ? task.dueDate : dueDateFormat.format(date)
+  return time ? `${day}, ${time}` : day
+}
+
+const dailyPlan = computed(() => {
+  const now = new Date().toTimeString().slice(0, 5)
+  const overdue: Task[] = []
+  const open: Task[] = []
+  const completed: Task[] = []
+  const upcoming: Task[] = []
+  let totalToday = 0
+
+  for (const task of [...taskStore.tasks].sort(compareDeadlines)) {
+    const date = taskDate(task)
+    if (!date) continue
+    if (date === dateKey) totalToday++
+    if (task.completed) {
+      if (date === dateKey) completed.push(task)
+    } else if (date < dateKey || (date === dateKey && task.dueTime && task.dueTime.slice(0, 5) < now)) {
+      overdue.push(task)
+    } else if (date === dateKey) {
+      open.push(task)
+    } else {
+      upcoming.push(task)
+    }
+  }
+
+  return {
+    totalToday,
+    completedToday: completed.length,
+    groups: [
+      { id: 'overdue', title: 'Überfällig', tasks: overdue },
+      { id: 'today', title: 'Heute', tasks: open },
+      { id: 'completed', title: 'Erledigt', tasks: completed },
+      { id: 'upcoming', title: 'Als Nächstes', tasks: upcoming.slice(0, 3) },
+    ],
+  }
+})
 const isModalOpen = ref(false)
 const isDrawerOpen = ref(false)
 const selectedInstanceId = ref<number | null>(null)
@@ -53,7 +94,6 @@ function deleteTask(id: number) {
 
 onMounted(() => {
   taskStore.fetchTasks()
-  loadFilterOptions()
 })
 </script>
 
@@ -78,100 +118,55 @@ onMounted(() => {
       <button type="button" class="retry-btn" @click="taskStore.fetchTasks">Wiederholen</button>
     </div>
 
-    <dl class="task-summary" aria-label="Aufgabenübersicht">
-      <div class="stat-today">
-        <dt>Heute fällig</dt>
-        <dd>{{ todayCount }}</dd>
-      </div>
-      <div>
-        <dt>Offen</dt>
-        <dd>{{ taskStore.openTasks.length }}</dd>
-      </div>
-      <div>
-        <dt>Erledigt</dt>
-        <dd>{{ taskStore.completedTasks.length }}</dd>
-      </div>
-      <div>
-        <dt>Gesamt</dt>
-        <dd>{{ taskStore.tasks.length }}</dd>
-      </div>
-    </dl>
+    <p v-if="taskStore.loading" class="state" role="status">Tasks werden geladen …</p>
 
-    <div class="filter-bar">
-      <div class="search-box">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#94A3B8" stroke-width="2">
-          <circle cx="11" cy="11" r="8"></circle>
-          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-        </svg>
-        <input 
-          v-model="searchQuery" 
-          type="text" 
-          placeholder="Tasks durchsuchen ..." aria-label="Tasks durchsuchen"
-          class="search-input"
-        />
-      </div>
+    <div v-else-if="!taskStore.error || taskStore.tasks.length" class="agenda">
+      <template v-for="group in dailyPlan.groups" :key="group.id">
+        <section v-if="group.id !== 'overdue' || group.tasks.length" :aria-labelledby="`agenda-${group.id}`">
+          <header class="group-header" :class="[group.id, { collapsed: group.id === 'completed' && (!showCompleted || !group.tasks.length) }]">
+            <h2 :id="`agenda-${group.id}`">
+              <button v-if="group.id === 'completed'" type="button" class="disclosure"
+                :disabled="!group.tasks.length" :aria-expanded="showCompleted && !!group.tasks.length"
+                aria-controls="agenda-completed-list" @click="showCompleted = !showCompleted">
+                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path :d="showCompleted && group.tasks.length ? 'm4 6 4 4 4-4' : 'm6 4 4 4-4 4'" />
+                </svg>
+                Erledigt <span class="count">{{ group.tasks.length }}</span>
+              </button>
+              <template v-else>{{ group.title }}</template>
+            </h2>
+            <span v-if="group.id === 'today' && dailyPlan.totalToday" class="progress" aria-live="polite">
+              {{ dailyPlan.completedToday }} von {{ dailyPlan.totalToday }} erledigt
+            </span>
+            <span v-else-if="group.id === 'overdue'" class="count">{{ group.tasks.length }}</span>
+            <RouterLink v-else-if="group.id === 'upcoming'" class="all-link" :to="{ name: 'all-tasks' }">Alle Tasks</RouterLink>
+          </header>
 
-      <div class="filter-actions">
-        <FilterDropdown v-model="selectedStatus" prefix="Status" :options="['Alle', 'Offen', 'Erledigt']" />
-        <FilterDropdown v-model="selectedAssignee" prefix="Zuweisung" :groups="assigneeGroups" />
-        <FilterDropdown v-model="selectedTimeframe" prefix="Zeitraum" :options="timeframeOptions" />
-        <FilterDropdown v-model="selectedLabel" prefix="Label" :options="labelOptions" />
-        <button v-if="hasActiveFilters" type="button" class="reset-filters" @click="resetFilters">
-          Filter zurücksetzen
-        </button>
-
-        <div class="view-switch">
-          <button 
-            type="button" 
-            class="switch-btn" 
-            :class="{ active: currentView === 'grid' }"
-            aria-label="Kachelansicht" :aria-pressed="currentView === 'grid'" @click="currentView = 'grid'"
-          >
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
-              <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
-              <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
-              <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
-            </svg>
-          </button>
-          <button 
-            type="button" 
-            class="switch-btn" 
-            :class="{ active: currentView === 'list' }"
-            aria-label="Listenansicht" :aria-pressed="currentView === 'list'" @click="currentView = 'list'"
-          >
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="8" y1="6" x2="21" y2="6"></line>
-              <line x1="8" y1="12" x2="21" y2="12"></line>
-              <line x1="8" y1="18" x2="21" y2="18"></line>
-              <line x1="3" y1="6" x2="3.01" y2="6"></line>
-              <line x1="3" y1="12" x2="3.01" y2="12"></line>
-              <line x1="3" y1="18" x2="3.01" y2="18"></line>
-            </svg>
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <div v-if="taskStore.loading" class="loading-state">
-      <div class="spinner"></div>
-      <span>Tasks werden geladen...</span>
-    </div>
-
-    <div v-else-if="filteredTasks.length === 0" class="empty-state">
-      <p>{{ hasActiveFilters ? 'Keine Tasks für diese Auswahl.' : 'Noch keine Tasks.' }}</p>
-      <button v-if="hasActiveFilters" class="empty-action" type="button" @click="resetFilters">Filter zurücksetzen</button>
-      <button v-else class="empty-action" type="button" @click="isModalOpen = true">Ersten Task erstellen</button>
-    </div>
-
-    <div v-else class="tasks-grid" :class="{ 'tasks-list': currentView === 'list' }">
-      <TaskCard 
-        v-for="task in filteredTasks"
-        :key="task.instanceId" 
-        :task="task" 
-        @toggle="taskStore.toggleTask"
-        @click="openDetail"
-      />
+          <ul v-if="group.tasks.length || group.id === 'completed'"
+            :id="group.id === 'completed' ? 'agenda-completed-list' : undefined"
+            v-show="group.id !== 'completed' || showCompleted"
+            class="task-list">
+            <li v-for="task in group.tasks" :key="task.instanceId" class="task-row" :class="{ complete: task.completed }">
+              <button type="button" class="check" :aria-pressed="task.completed"
+                :aria-label="task.completed ? 'Wieder öffnen' : 'Als erledigt markieren'"
+                @click="taskStore.toggleTask(task.instanceId)">
+                <svg v-if="task.completed" aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7">
+                  <path d="m3.5 8 3 3 6-6" />
+                </svg>
+              </button>
+              <button type="button" class="task-name" @click="openDetail(task)">{{ task.title }}</button>
+              <span v-if="task.assignee" class="assignee" :title="task.assignee.name">{{ task.assignee.name }}</span>
+              <span class="deadline">{{ deadlineLabel(task, group.id) }}</span>
+            </li>
+          </ul>
+          <p v-else-if="group.id === 'today'" class="state">
+            {{ dailyPlan.totalToday && dailyPlan.completedToday === dailyPlan.totalToday
+              ? 'Alle heutigen Tasks sind erledigt.'
+              : 'Keine weiteren Tasks für heute.' }}
+          </p>
+          <p v-else-if="group.id === 'upcoming'" class="state">Keine weiteren Termine geplant.</p>
+        </section>
+      </template>
     </div>
 
     <TaskDetailDrawer 
@@ -192,204 +187,88 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.overview-container {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.overview-header {
-  flex-wrap: wrap;
-  gap: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.page-title {
-  font-size: clamp(1.65rem, 4vw, 2.5rem);
-  line-height: 1.2;
-  font-weight: 700;
-  color: var(--text-primary);
-  letter-spacing: -0.02em;
-}
-
+.overview-container { max-width: 1000px; margin: 0 auto; }
+.overview-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-bottom: 30px; }
+.page-title { font-size: clamp(1.65rem, 4vw, 2.5rem); line-height: 1.18; letter-spacing: -.035em; }
 .btn-primary {
   display: inline-flex;
   align-items: center;
+  gap: 7px;
+  padding: 0 14px;
+  min-height: 39px;
+  border-radius: 6px;
+  background: var(--primary);
+  color: white;
+  font-size: .875rem;
+  font-weight: 600;
+}
+.btn-primary:hover { background: var(--primary-hover); }
+.error-banner { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 16px; color: #a13e32; font-size: .875rem; }
+.retry-btn, .all-link { color: var(--primary); text-underline-offset: 3px; text-decoration: underline; font-weight: 600; }
+.agenda { display: grid; gap: 18px; }
+.group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 38px;
   gap: 8px;
-  background-color: var(--primary);
-  color: #FFFFFF;
-  font-weight: 600;
-  font-size: 0.9rem;
-  padding: 10px 20px;
-  border-radius: 12px;
-}
-
-.btn-primary:hover {
-  background-color: var(--primary-hover);
-}
-
-.error-banner {
-  background-color: #FEF2F2;
-  border: 1px solid #FCA5A5;
-  color: #B91C1C;
-  padding: 12px 16px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 0.9rem;
-}
-
-.retry-btn {
-  background-color: #EF4444;
-  color: #FFFFFF;
-  padding: 6px 12px;
-  border-radius: 8px;
-  font-weight: 600;
-  font-size: 0.8rem;
-}
-
-.task-summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 18px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--border-color);
-}
-.task-summary > div { display: flex; align-items: baseline; gap: 5px; }
-.task-summary dt { font-size: .83rem; color: var(--text-secondary); }
-.task-summary dd { order: -1; font-weight: 650; font-variant-numeric: tabular-nums; }
-.task-summary .stat-today dt, .stat-today dd { color: var(--primary-hover); }
-
-.filter-bar {
-  flex-wrap: wrap;
-  background: #FFFFFF;
+  padding: 0 12px;
+  background: #edf2ef;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
-  padding: 10px 12px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  border-radius: 7px 7px 0 0;
 }
+.group-header h2 { font-size: .875rem; font-weight: 700; }
+.group-header.collapsed { border-radius: 7px; }
+.group-header.overdue h2, .overdue .count { color: #8e4130; }
+.progress, .count, .all-link { font-size: .78rem; }
+.progress, .count { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.disclosure { display: flex; align-items: center; gap: 7px; min-height: 36px; color: inherit; font: inherit; }
+.disclosure:disabled { cursor: default; }
 
-.search-box {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 1 1 200px;
+.task-list, .agenda .state {
+  list-style: none;
+  border: solid var(--border-color);
+  border-width: 0 1px 1px;
+  border-radius: 0 0 7px 7px;
+  background: var(--bg-card);
+  overflow: hidden;
 }
-
-.search-input {
-  border: none;
-  outline: none;
-  width: 100%;
-  font-size: 0.9rem;
-  color: var(--text-primary);
-  font-family: inherit;
-}
-
-.search-box:focus-within {
-  outline: 2px solid var(--primary);
-  outline-offset: 4px;
-}
-
-.search-input::placeholder {
-  color: var(--text-secondary);
-}
-
-.filter-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.reset-filters {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
-  background: var(--bg-main);
-  border: 1px solid var(--border-color);
-  border-radius: 10px;
-  font-size: 0.82rem;
-  font-weight: 500;
-  color: var(--text-secondary);
-}
-
-.reset-filters:hover {
-  background: var(--bg-main);
-  border-color: #CBD5E1;
-}
-
-.chevron {
-  font-size: 0.75rem;
-  color: var(--text-secondary);
-}
-
-.view-switch {
-  display: flex;
-  background: var(--bg-main);
-  padding: 3px;
-  border-radius: 10px;
-  gap: 2px;
-}
-
-.switch-btn {
-  padding: 5px 8px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-secondary);
-}
-
-.switch-btn.active {
-  background: #FFFFFF;
-  color: var(--primary);
-}
-
-
-.tasks-grid {
+.task-row {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(240px, (100% - 32px) / 3)), 1fr));
-  gap: 16px;
-}
-
-.tasks-list {
-  grid-template-columns: 1fr;
-}
-
-.loading-state,
-.empty-state {
-  background: #FFFFFF;
-  border: 1px dashed #CBD5E1;
-  border-radius: 16px;
-  padding: 48px;
-  text-align: center;
-  color: var(--text-secondary);
-  display: flex;
-  flex-direction: column;
+  grid-template-columns: 26px minmax(0, 1fr) minmax(0, 130px) minmax(100px, auto);
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  min-height: 46px;
+  padding: 6px 12px;
+  font-size: .84rem;
 }
+.task-row + .task-row { border-top: 1px solid var(--border-color); }
+.task-row:hover, .task-row:focus-within { background: var(--bg-main); }
+.task-row.complete { background: var(--primary-light); }
+.check {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid #a8b5ae;
+  color: white;
+  border-radius: 5px;
+}
+.check:hover { border-color: var(--primary); }
+.check[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); }
+.task-name { justify-self: start; color: var(--text-primary); text-align: left; font: inherit; font-weight: 600; overflow-wrap: anywhere; }
+.task-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.assignee { grid-column: 3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deadline { grid-column: 4; text-align: right; font-variant-numeric: tabular-nums; }
+.assignee, .deadline, .state { color: var(--text-secondary); }
+.state { padding: 12px; font-size: .84rem; }
 
-.spinner {
-  width: 28px;
-  height: 28px;
-  border: 3px solid var(--border-color);
-  border-top-color: var(--primary);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+@media (max-width: 620px) {
+  .overview-header { margin-bottom: 22px; }
+  .task-row { grid-template-columns: 26px minmax(0, 1fr) auto; gap: 4px 8px; }
+  .check { grid-row: 1 / span 2; }
+  .task-name { grid-column: 2; }
+  .assignee { grid-column: 2; grid-row: 2; }
+  .deadline { grid-column: 3; grid-row: 1 / span 2; }
 }
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-.empty-action { color: var(--primary); font-weight: 600; text-decoration: underline; }
 </style>
