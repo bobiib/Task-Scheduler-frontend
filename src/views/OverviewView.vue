@@ -15,17 +15,28 @@ const showCompleted = ref(false)
 const display = ref<'tiles' | 'list'>('tiles')
 const rescheduleDialog = ref<HTMLDialogElement | null>(null)
 const rescheduleTask = ref<Task | null>(null)
+type DeadlineGroup = 'overdue' | 'today' | 'upcoming'
+type Deadline = { dueDate: string; dueTime: string }
 const customDate = ref('')
+const customTime = ref('')
+const destination = ref<DeadlineGroup | null>(null)
+const dragged = ref<{ task: Task; from: string } | null>(null)
+const hoveredGroup = ref<DeadlineGroup | null>(null)
+const destinationTitles: Record<DeadlineGroup, string> = {
+  today: 'Heute',
+  upcoming: 'Als Nächstes',
+  overdue: 'Überfällig',
+}
 const moving = ref(false)
 const moveError = ref('')
-const lastMove = ref<{ task: Task; previousDate: string; nextDate: string } | null>(null)
+const lastMove = ref<{ instanceId: number; previous: Deadline; next: Deadline } | null>(null)
 
 function canQuickMove(task: Task) {
   return !task.completed && !task.recurrence && !task.reminder
     && task.scheduleType === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(task.dueDate)
 }
 
-function openReschedule(task: Task) {
+function openReschedule(task: Task, group: DeadlineGroup | null = null) {
   if (moving.value) return
   if (!canQuickMove(task)) {
     editTask(task)
@@ -33,21 +44,60 @@ function openReschedule(task: Task) {
   }
 
   rescheduleTask.value = task
-  customDate.value = task.dueDate
+  destination.value = group
+  customDate.value = group === 'today' ? dateKey
+    : group === 'upcoming' && task.dueDate <= dateKey ? dateByOffset(1)
+    : group === 'overdue' && task.dueDate >= dateKey ? dateByOffset(-1)
+    : task.dueDate
+  customTime.value = group ? '' : task.dueTime?.slice(0, 5) ?? ''
   moveError.value = ''
   rescheduleDialog.value?.showModal()
 }
 
-function moveByDays(days: number) {
+function dateByOffset(days: number) {
   const date = new Date()
   date.setDate(date.getDate() + days)
-  return moveTask(date.toLocaleDateString('sv-SE'))
+  return date.toLocaleDateString('sv-SE')
 }
 
-async function moveTask(nextDate: string) {
+function taskDeadline(task: Task): Deadline {
+  return { dueDate: task.dueDate, dueTime: normalizedTime(task.dueTime || '23:59:00') }
+}
+
+function normalizedTime(time: string) {
+  return time.length === 5 ? time + ':00' : time
+}
+
+function sameDeadline(a: Deadline, b: Deadline) {
+  return a.dueDate === b.dueDate && a.dueTime === b.dueTime
+}
+
+function moveByDays(days: number) {
   const task = rescheduleTask.value
-  if (!task || !canQuickMove(task) || !nextDate || moving.value) return
-  if (nextDate === task.dueDate) {
+  if (task) return moveTask(dateByOffset(days), taskDeadline(task).dueTime)
+}
+
+async function moveTask(dueDate: string, dueTime: string) {
+  const task = rescheduleTask.value
+  if (!task || !canQuickMove(task) || !dueDate || moving.value) return
+
+  const group = destination.value
+  const now = new Date().toTimeString().slice(0, 5)
+  if (group && !dueTime) {
+    moveError.value = 'Gib eine Uhrzeit ein.'
+    return
+  }
+  if ((group === 'today' && (dueDate !== dateKey || dueTime < now))
+    || (group === 'upcoming' && dueDate <= dateKey)
+    || (group === 'overdue' && dueDate >= dateKey)) {
+    moveError.value = group === 'today' ? 'Wähle eine Uhrzeit ab jetzt.'
+      : group === 'upcoming' ? 'Wähle ein Datum nach heute.' : 'Wähle ein Datum vor heute.'
+    return
+  }
+
+  const previous = taskDeadline(task)
+  const next = { dueDate, dueTime: normalizedTime(dueTime || previous.dueTime) }
+  if (sameDeadline(previous, next)) {
     rescheduleDialog.value?.close()
     return
   }
@@ -55,9 +105,8 @@ async function moveTask(nextDate: string) {
   moving.value = true
   moveError.value = ''
   try {
-    const previousDate = task.dueDate
-    await taskStore.updateTask(task.id, { dueDate: nextDate })
-    lastMove.value = { task, previousDate, nextDate }
+    await taskStore.updateTask(task.id, next)
+    lastMove.value = { instanceId: task.instanceId, previous, next }
     rescheduleDialog.value?.close()
   } catch {
     moveError.value = 'Termin konnte nicht geändert werden. Versuche es erneut.'
@@ -69,21 +118,63 @@ async function moveTask(nextDate: string) {
 async function undoMove() {
   const move = lastMove.value
   if (!move || moving.value) return
-  const task = taskStore.tasks.find(task => task.instanceId === move.task.instanceId)
-  if (!task || !canQuickMove(task) || task.dueDate !== move.nextDate) {
+  const task = taskStore.tasks.find(task => task.instanceId === move.instanceId)
+  if (!task || !canQuickMove(task) || !sameDeadline(taskDeadline(task), move.next)) {
     lastMove.value = null
     return
   }
 
   moving.value = true
   try {
-    await taskStore.updateTask(task.id, { dueDate: move.previousDate })
+    await taskStore.updateTask(task.id, move.previous)
     lastMove.value = null
   } catch {
-    // The task store shows the API error. Keep the undo action available to retry.
+    // Keep the undo action available after the task store reports the API error.
   } finally {
     moving.value = false
   }
+}
+
+function startDrag(event: DragEvent, task: Task, from: string) {
+  if (!event.dataTransfer || moving.value || !canQuickMove(task)) {
+    event.preventDefault()
+    return
+  }
+  event.dataTransfer.effectAllowed = 'move'
+  event.dataTransfer.setData('text/plain', String(task.instanceId))
+  dragged.value = { task, from }
+}
+
+function endDrag() {
+  dragged.value = null
+  hoveredGroup.value = null
+}
+
+function dropTarget(group: string): DeadlineGroup | null {
+  if (!dragged.value || dragged.value.from === group) return null
+  return group === 'today' || group === 'upcoming' || group === 'overdue' ? group : null
+}
+
+function overGroup(event: DragEvent, group: string) {
+  const target = dropTarget(group)
+  if (!target) return
+  event.preventDefault()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+  hoveredGroup.value = target
+}
+
+function leaveGroup(event: DragEvent) {
+  if (event.relatedTarget instanceof Node && (event.currentTarget as HTMLElement).contains(event.relatedTarget)) return
+  hoveredGroup.value = null
+}
+
+function dropOnGroup(event: DragEvent, group: string) {
+  const target = dropTarget(group)
+  const task = dragged.value?.task
+  if (!target || !task) return
+  event.preventDefault()
+  endDrag()
+  openReschedule(task, target)
 }
 
 function taskDate(task: Task) {
@@ -129,6 +220,8 @@ const dailyPlan = computed(() => {
   return {
     totalToday,
     completedToday: completed.length,
+    openToday: open.length,
+    overdueCount: overdue.length,
     groups: [
       { id: 'overdue', title: 'Überfällig', tasks: overdue },
       { id: 'today', title: 'Heute', tasks: open },
@@ -197,16 +290,35 @@ onMounted(() => {
       </div>
     </div>
 
+    <dl v-if="!taskStore.loading && (!taskStore.error || taskStore.tasks.length)" class="overview-summary" aria-label="Aufgabenübersicht">
+      <div><dt>Heute offen</dt><dd>{{ dailyPlan.openToday }}</dd></div>
+      <div :class="{ 'has-overdue': dailyPlan.overdueCount }"><dt>Überfällig</dt><dd>{{ dailyPlan.overdueCount }}</dd></div>
+      <div><dt>Gesamt</dt><dd>{{ taskStore.tasks.length }}</dd></div>
+    </dl>
+
     <div v-if="taskStore.error" class="error-banner">
       <span>{{ taskStore.error }}</span>
       <button type="button" class="retry-btn" @click="taskStore.fetchTasks">Wiederholen</button>
+    </div>
+
+    <div v-if="lastMove" class="move-feedback">
+      <span role="status">Termin geändert.</span>
+      <button type="button" :disabled="moving" @click="undoMove">Rückgängig</button>
+      <button type="button" aria-label="Hinweis schließen" :disabled="moving" @click="lastMove = null">
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="m4 4 8 8m0-8-8 8" />
+        </svg>
+      </button>
     </div>
 
     <p v-if="taskStore.loading" class="state" role="status">Tasks werden geladen …</p>
 
     <div v-else-if="!taskStore.error || taskStore.tasks.length" class="agenda">
       <template v-for="group in dailyPlan.groups" :key="group.id">
-        <section v-if="group.id !== 'overdue' || group.tasks.length" :aria-labelledby="`agenda-${group.id}`">
+        <section v-if="group.id !== 'overdue' || group.tasks.length || dragged"
+          :aria-labelledby="`agenda-${group.id}`"
+          :class="{ 'drop-target': dropTarget(group.id), 'drop-active': hoveredGroup === group.id }"
+          @dragover="overGroup($event, group.id)" @dragleave="leaveGroup" @drop="dropOnGroup($event, group.id)">
           <header class="group-header" :class="[group.id, { collapsed: group.id === 'completed' && (!showCompleted || !group.tasks.length) }]">
             <h2 :id="`agenda-${group.id}`">
               <button v-if="group.id === 'completed'" type="button" class="disclosure"
@@ -230,7 +342,9 @@ onMounted(() => {
             :id="group.id === 'completed' ? 'agenda-completed-list' : undefined"
             v-show="group.id !== 'completed' || showCompleted"
             class="task-list" :class="{ tiles: display === 'tiles' }">
-            <li v-for="task in group.tasks" :key="task.instanceId" class="task-row" :class="{ complete: task.completed }">
+            <li v-for="task in group.tasks" :key="task.instanceId" class="task-row" :class="{ complete: task.completed, dragging: dragged?.task.instanceId === task.instanceId }"
+              :draggable="canQuickMove(task) && !moving"
+              @dragstart="startDrag($event, task, group.id)" @dragend="endDrag">
               <button type="button" class="check" :aria-pressed="task.completed"
                 :aria-label="task.completed ? 'Wieder öffnen' : 'Als erledigt markieren'"
                 @click="taskStore.toggleTask(task.instanceId)">
@@ -239,6 +353,10 @@ onMounted(() => {
                 </svg>
               </button>
               <button type="button" class="task-name" @click="openDetail(task)">{{ task.title }}</button>
+              <span v-if="task.labels?.length || task.label" class="task-labels">
+                <span v-for="label in task.labels?.length ? task.labels : task.label ? [task.label] : []"
+                  :key="label.id" class="task-label" :class="'label-' + label.color">{{ label.name }}</span>
+              </span>
               <span v-if="task.assignee" class="assignee" :title="task.assignee.name">{{ task.assignee.name }}</span>
               <button v-if="!task.completed" type="button" class="deadline deadline-button"
                 :aria-label="'Termin ändern: ' + task.title"
@@ -249,6 +367,7 @@ onMounted(() => {
               <span v-else class="deadline">{{ deadlineLabel(task, group.id) }}</span>
             </li>
           </ul>
+          <p v-else-if="group.id === 'overdue' && dragged" class="state">Task hier ablegen</p>
           <p v-else-if="group.id === 'today'" class="state">
             {{ dailyPlan.totalToday && dailyPlan.completedToday === dailyPlan.totalToday
               ? 'Alle heutigen Tasks sind erledigt.'
@@ -261,15 +380,21 @@ onMounted(() => {
 
     <dialog ref="rescheduleDialog" class="reschedule-dialog" aria-labelledby="reschedule-heading"
       @cancel="moving && $event.preventDefault()">
-      <h2 id="reschedule-heading">Termin ändern</h2>
+      <h2 id="reschedule-heading">{{ destination ? 'Verschieben: ' + destinationTitles[destination] : 'Termin ändern' }}</h2>
       <p class="reschedule-title">{{ rescheduleTask?.title }}</p>
-      <div class="presets">
+      <div v-if="!destination" class="presets">
         <button type="button" :disabled="moving" @click="moveByDays(0)">Heute</button>
         <button type="button" :disabled="moving" @click="moveByDays(1)">Morgen</button>
       </div>
-      <form class="date-form" @submit.prevent="moveTask(customDate)">
-        <label for="quick-task-date">Datum auswählen</label>
-        <input id="quick-task-date" v-model="customDate" type="date" required :disabled="moving" />
+      <form class="date-form" @submit.prevent="moveTask(customDate, customTime)">
+        <template v-if="destination !== 'today'">
+          <label for="quick-task-date">Datum auswählen</label>
+          <input id="quick-task-date" v-model="customDate" type="date" required :disabled="moving"
+            :min="destination === 'upcoming' ? dateByOffset(1) : undefined"
+            :max="destination === 'overdue' ? dateByOffset(-1) : undefined" />
+        </template>
+        <label for="quick-task-time">Uhrzeit</label>
+        <input id="quick-task-time" v-model="customTime" type="time" :required="!!destination" :disabled="moving" />
         <p v-if="moveError" class="move-error" role="alert">{{ moveError }}</p>
         <div class="dialog-actions">
           <button type="button" :disabled="moving" @click="rescheduleDialog?.close()">Abbrechen</button>
@@ -277,16 +402,6 @@ onMounted(() => {
         </div>
       </form>
     </dialog>
-
-    <div v-if="lastMove" class="move-feedback">
-      <span role="status">Termin geändert.</span>
-      <button type="button" :disabled="moving" @click="undoMove">Rückgängig</button>
-      <button type="button" aria-label="Hinweis schließen" :disabled="moving" @click="lastMove = null">
-        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
-          <path d="m4 4 8 8m0-8-8 8" />
-        </svg>
-      </button>
-    </div>
 
     <TaskDetailDrawer 
       :is-open="isDrawerOpen" 
@@ -307,7 +422,7 @@ onMounted(() => {
 
 <style scoped>
 .overview-container { max-width: 1000px; margin: 0 auto; }
-.overview-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-bottom: 30px; }
+.overview-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-bottom: 16px; }
 .page-title { font-size: clamp(1.65rem, 4vw, 2.5rem); line-height: 1.18; letter-spacing: -.035em; }
 .overview-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .background-picker {
@@ -336,7 +451,17 @@ onMounted(() => {
 .btn-primary:hover { background: var(--primary-hover); }
 .error-banner { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 16px; color: #a13e32; font-size: .875rem; }
 .retry-btn, .all-link { color: var(--primary); text-underline-offset: 3px; text-decoration: underline; font-weight: 600; }
+.overview-summary { display: flex; flex-wrap: wrap; gap: 9px 20px; margin-bottom: 22px; }
+.overview-summary > div { display: flex; align-items: baseline; gap: 6px; }
+.overview-summary dt { color: var(--text-secondary); font-size: .82rem; }
+.overview-summary dd { order: -1; font-size: .9rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.overview-summary .has-overdue dd { color: #8e4130; }
 .agenda { display: grid; gap: 18px; }
+.drop-target { outline: 1px dashed #8ea597; outline-offset: 3px; border-radius: 7px; }
+.drop-active { outline: 2px solid var(--primary); }
+.drop-active .group-header { background: var(--primary-light); }
+.task-row[draggable="true"] { cursor: grab; }
+.task-row.dragging { opacity: .52; }
 .group-header {
   display: flex;
   align-items: center;
@@ -366,7 +491,7 @@ onMounted(() => {
 }
 .task-row {
   display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) minmax(0, 130px) minmax(100px, auto);
+  grid-template-columns: 26px minmax(0, 1fr) minmax(0, 142px) minmax(0, 120px) minmax(100px, auto);
   align-items: center;
   gap: 10px;
   min-height: 46px;
@@ -389,8 +514,8 @@ onMounted(() => {
 .check[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); }
 .task-name { justify-self: start; color: var(--text-primary); text-align: left; font: inherit; font-weight: 600; overflow-wrap: anywhere; }
 .task-name:hover { text-decoration: underline; text-underline-offset: 3px; }
-.assignee { grid-column: 3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.deadline { grid-column: 4; text-align: right; font-variant-numeric: tabular-nums; }
+.assignee { grid-column: 4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deadline { grid-column: 5; text-align: right; font-variant-numeric: tabular-nums; }
 .assignee, .deadline, .state { color: var(--text-secondary); }
 .state { padding: 12px; font-size: .84rem; }
 
@@ -421,9 +546,17 @@ onMounted(() => {
 }
 .tiles .task-row.complete { background: var(--primary-light); }
 .tiles .check { grid-row: 1 / span 2; align-self: start; }
-.tiles .task-name { grid-column: 2 / -1; }
-.tiles .assignee { grid-column: 2; grid-row: 2; }
-.tiles .deadline { grid-column: 3; grid-row: 2; }
+.tiles .task-name { grid-column: 2 / -1; overflow-wrap: anywhere; }
+.tiles .task-labels { grid-column: 2 / -1; grid-row: 2; }
+.tiles .assignee { grid-column: 2; grid-row: 3; }
+.tiles .deadline { grid-column: 3; grid-row: 3; }
+.task-labels { grid-column: 3; display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.task-label { border-radius: 4px; padding: 2px 6px; font-size: .7rem; line-height: 1.4; font-weight: 650; overflow-wrap: anywhere; color: var(--text-secondary); background: var(--bg-main); }
+.label-development { background: #eaeaff; color: #4943a7; }
+.label-schule { background: #f3e8ff; color: #7534a3; }
+.label-it { background: #e0f2fe; color: #075985; }
+.label-design { background: #fee2e2; color: #a32020; }
+.label-organisation { background: #fef3c7; color: #85450c; }
 .reschedule-dialog {
   inset: 0;
   margin: auto;
@@ -459,12 +592,11 @@ onMounted(() => {
 .dialog-actions { justify-content: flex-end; margin-top: 6px; }
 .move-error { color: #a13e32; font-size: .82rem; }
 .move-feedback {
-  position: fixed;
-  z-index: 10;
-  inset: auto 20px 20px auto;
   display: flex;
   align-items: center;
   gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
   padding: 10px 12px;
   border: 1px solid var(--border-color);
   border-radius: 7px;
@@ -478,7 +610,8 @@ onMounted(() => {
   .task-row { grid-template-columns: 26px minmax(0, 1fr) auto; gap: 4px 8px; }
   .check { grid-row: 1 / span 2; }
   .task-name { grid-column: 2; }
-  .assignee { grid-column: 2; grid-row: 2; }
+  .task-labels { grid-column: 2; grid-row: 2; }
+  .assignee { grid-column: 2; grid-row: 3; }
   .deadline { grid-column: 3; grid-row: 1 / span 2; }
 }
 </style>
