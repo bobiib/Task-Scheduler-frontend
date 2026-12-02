@@ -215,7 +215,9 @@ async function handleAddMember(teamId: number) {
           <div class="add-member-bar">
             <div class="add-member-form">
               <select
-                v-model="selectedUserToAdd[team.id]"
+                :value="selectedUserToAdd[team.id] ?? ''"
+                @change="selectedUserToAdd[team.id] = Number(($event.target as HTMLSelectElement).value)"
+                :aria-label="'Person für ' + team.name + ' auswählen'"
                 class="member-select"
                 :disabled="teamStore.getAvailableUsersForTeam(team.id).length === 0"
               >
@@ -236,7 +238,7 @@ async function handleAddMember(teamId: number) {
                 :disabled="!selectedUserToAdd[team.id]"
                 @click="handleAddMember(team.id)"
               >
-                ＋ Hinzufügen
+                Hinzufügen
               </button>
             </div>
           </div>
@@ -359,7 +361,7 @@ async function handleAddMember(teamId: number) {
 
 <style scoped>
 .team-page {
-  max-width: 1300px;
+  max-width: 1080px;
   margin: 0 auto;
 }
 
@@ -489,9 +491,12 @@ async function handleAddMember(teamId: number) {
 
 .teams-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  align-items: start;
   gap: 20px;
 }
+
+.team-card:only-child { width: min(100%, 620px); }
 
 .team-card {
   background: #FFFFFF;
@@ -707,12 +712,16 @@ async function handleAddMember(teamId: number) {
 }
 
 .add-member-form {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
 }
 
 .member-select {
-  flex: 1;
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   height: 38px;
   border: 1px solid var(--border-color);
   border-radius: 8px;
@@ -977,7 +986,6 @@ async function handleAddMember(teamId: number) {
 @media (max-width: 680px) {
   .team-card, .person-cell-main, .team-info-left { min-width: 0; }
   .team-name, .person-email, .member-email { overflow-wrap: anywhere; }
-  .member-row, .add-member-form { flex-wrap: wrap; }
-  .add-member-form > * { min-width: 0; max-width: 100%; }
+  .member-row { flex-wrap: wrap; }
 }
 </style>

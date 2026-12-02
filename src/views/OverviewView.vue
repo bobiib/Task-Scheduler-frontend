@@ -11,6 +11,12 @@ const dateKey = today.toLocaleDateString('sv-SE')
 const dateTitle = new Intl.DateTimeFormat('de-DE', { dateStyle: 'full' }).format(today)
 const dueDateFormat = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short' })
 const showCompleted = ref(false)
+const backgroundStyle = ref(sessionStorage.getItem('overview-background') === 'motion' ? 'motion' : 'texture')
+
+function changeBackground(event: Event) {
+  backgroundStyle.value = (event.target as HTMLSelectElement).value === 'motion' ? 'motion' : 'texture'
+  sessionStorage.setItem('overview-background', backgroundStyle.value)
+}
 
 function taskDate(task: Task) {
   return task.dueDate === 'Heute' ? dateKey : task.dueDate
@@ -98,19 +104,24 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="overview-container">
+  <div class="overview-container" :data-overview-background="backgroundStyle">
     <div class="overview-header">
       <div>
         <h1 class="page-title"><time :datetime="dateKey">{{ dateTitle }}</time></h1>
       </div>
 
-      <button type="button" class="btn-primary" @click="isModalOpen = true">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5">
-          <line x1="12" y1="5" x2="12" y2="19"></line>
-          <line x1="5" y1="12" x2="19" y2="12"></line>
-        </svg>
-        <span>Neuer Task</span>
-      </button>
+      <div class="overview-actions">
+        <select class="background-picker" aria-label="Hintergrund" :value="backgroundStyle" @change="changeBackground">
+          <option value="texture">Textur</option>
+          <option value="motion">Bewegung</option>
+        </select>
+        <button type="button" class="btn-primary" @click="isModalOpen = true">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          <span>Neuer Task</span>
+        </button>
+      </div>
     </div>
 
     <div v-if="taskStore.error" class="error-banner">
@@ -190,6 +201,18 @@ onMounted(() => {
 .overview-container { max-width: 1000px; margin: 0 auto; }
 .overview-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-bottom: 30px; }
 .page-title { font-size: clamp(1.65rem, 4vw, 2.5rem); line-height: 1.18; letter-spacing: -.035em; }
+.overview-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.background-picker {
+  min-height: 39px;
+  max-width: 100%;
+  padding: 0 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: .82rem;
+}
 .btn-primary {
   display: inline-flex;
   align-items: center;

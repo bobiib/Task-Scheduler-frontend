@@ -52,6 +52,8 @@ onMounted(() => {
 
 <style scoped>
 .labels-container {
+  max-width: 860px;
+  margin-inline: auto;
   display: flex;
   flex-direction: column;
   gap: 32px;
@@ -61,6 +63,8 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .page-title {

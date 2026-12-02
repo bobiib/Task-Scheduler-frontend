@@ -32,6 +32,41 @@ import AppSidebar from './AppSidebar.vue'
   padding: clamp(18px, 3.5vw, 48px);
   overflow-y: auto;
 }
+.layout-wrapper:has([data-overview-background]) {
+  --sidebar-background-image: radial-gradient(ellipse at 30% 72%, #dce8e0 0%, transparent 65%);
+}
+
+.layout-content:has([data-overview-background]) {
+  position: relative;
+  isolation: isolate;
+}
+.layout-content:has([data-overview-background])::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+}
+.layout-content:has([data-overview-background="texture"])::before {
+  background:
+    radial-gradient(circle, #79908540 0.65px, transparent 1px) 0 0 / 8px 8px,
+    linear-gradient(145deg, #eef3ef, #e6efe9);
+  mask-image: radial-gradient(ellipse at 83% 88%, #000 0%, transparent 72%);
+}
+.layout-content:has([data-overview-background="motion"])::before {
+  background:
+    radial-gradient(ellipse at 98% 78%, #c9dfd2 0%, transparent 49%),
+    radial-gradient(ellipse at 10% 100%, #dce5d0 0%, transparent 52%);
+  background-size: 125% 120%;
+  animation: background-drift 22s ease-in-out infinite alternate;
+}
+@keyframes background-drift {
+  from { background-position: 0% 20%, 80% 0%; }
+  to { background-position: 90% 90%, 5% 80%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .layout-content:has([data-overview-background="motion"])::before { animation: none; }
+}
 @media (max-width: 680px) {
   .layout-wrapper { flex-direction: column; }
 }

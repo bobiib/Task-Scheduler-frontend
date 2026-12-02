@@ -132,7 +132,8 @@ const navItems = [
   top: 0;
   height: 100vh;
   padding: 23px 14px;
-  background: var(--sidebar-bg);
+  background-color: var(--sidebar-bg);
+  background-image: var(--sidebar-background-image, none);
   border-right: 1px solid var(--border-color);
 }
 .sidebar-header, .nav-item { display: flex; align-items: center; gap: 10px; }
