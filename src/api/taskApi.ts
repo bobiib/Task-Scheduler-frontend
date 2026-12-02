@@ -1,6 +1,16 @@
 import { apiClient } from './client'
 import type { Task, CreateTaskPayload, ReminderUnit, TaskReminder } from '../types/task'
 
+export interface InstanceDeadline {
+    dueDate: string
+    dueTime: string
+}
+
+interface RescheduledInstance extends InstanceDeadline {
+    instanceId: number
+    previous: InstanceDeadline
+}
+
 export const taskApi = {
     getTasks(params?: Record<string, string>): Promise<Task[]> {
         const query = params ? `?${new URLSearchParams(params)}` : ''
@@ -33,6 +43,10 @@ export const taskApi = {
 
     deleteReminder(id: number): Promise<void> {
         return apiClient.delete<void>(`/reminders/${id}`)
+    },
+
+    updateInstanceDeadline(instanceId: number, deadline: InstanceDeadline): Promise<RescheduledInstance> {
+        return apiClient.patch<RescheduledInstance>(`/task-instances/${instanceId}/deadline`, deadline)
     },
 
     updateInstanceStatus(instanceId: number, completed: boolean): Promise<{ instanceId: number; completed: boolean }> {

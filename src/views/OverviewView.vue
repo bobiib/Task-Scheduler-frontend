@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, onMounted } from 'vue'
+import type { InstanceDeadline } from '../api/taskApi'
 import type { Task } from '../types/task'
 import { workspaceBackground } from '../composables/useWorkspaceBackground'
 import { useTaskStore } from '../stores/taskStore'
@@ -16,7 +17,6 @@ const display = ref<'tiles' | 'list'>('tiles')
 const rescheduleDialog = ref<HTMLDialogElement | null>(null)
 const rescheduleTask = ref<Task | null>(null)
 type DeadlineGroup = 'overdue' | 'today' | 'upcoming'
-type Deadline = { dueDate: string; dueTime: string }
 const customDate = ref('')
 const customTime = ref('')
 const destination = ref<DeadlineGroup | null>(null)
@@ -29,11 +29,10 @@ const destinationTitles: Record<DeadlineGroup, string> = {
 }
 const moving = ref(false)
 const moveError = ref('')
-const lastMove = ref<{ instanceId: number; previous: Deadline; next: Deadline } | null>(null)
+const lastMove = ref<{ instanceId: number; previous: InstanceDeadline; next: InstanceDeadline } | null>(null)
 
 function canQuickMove(task: Task) {
-  return !task.completed && !task.recurrence && !task.reminder
-    && task.scheduleType === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(task.dueDate)
+  return !task.completed
 }
 
 function openReschedule(task: Task, group: DeadlineGroup | null = null) {
@@ -45,10 +44,11 @@ function openReschedule(task: Task, group: DeadlineGroup | null = null) {
 
   rescheduleTask.value = task
   destination.value = group
+  const existingDate = taskDate(task)
   customDate.value = group === 'today' ? dateKey
-    : group === 'upcoming' && task.dueDate <= dateKey ? dateByOffset(1)
-    : group === 'overdue' && task.dueDate >= dateKey ? dateByOffset(-1)
-    : task.dueDate
+    : group === 'upcoming' && existingDate <= dateKey ? dateByOffset(1)
+    : group === 'overdue' && existingDate >= dateKey ? dateByOffset(-1)
+    : existingDate
   customTime.value = group ? '' : task.dueTime?.slice(0, 5) ?? ''
   moveError.value = ''
   rescheduleDialog.value?.showModal()
@@ -60,15 +60,15 @@ function dateByOffset(days: number) {
   return date.toLocaleDateString('sv-SE')
 }
 
-function taskDeadline(task: Task): Deadline {
-  return { dueDate: task.dueDate, dueTime: normalizedTime(task.dueTime || '23:59:00') }
+function taskDeadline(task: Task): InstanceDeadline {
+  return { dueDate: taskDate(task), dueTime: normalizedTime(task.dueTime || '23:59:00') }
 }
 
 function normalizedTime(time: string) {
   return time.length === 5 ? time + ':00' : time
 }
 
-function sameDeadline(a: Deadline, b: Deadline) {
+function sameDeadline(a: InstanceDeadline, b: InstanceDeadline) {
   return a.dueDate === b.dueDate && a.dueTime === b.dueTime
 }
 
@@ -105,8 +105,8 @@ async function moveTask(dueDate: string, dueTime: string) {
   moving.value = true
   moveError.value = ''
   try {
-    await taskStore.updateTask(task.id, next)
-    lastMove.value = { instanceId: task.instanceId, previous, next }
+    const result = await taskStore.rescheduleInstance(task.instanceId, next)
+    lastMove.value = { instanceId: result.instanceId, previous: result.previous, next: result }
     rescheduleDialog.value?.close()
   } catch {
     moveError.value = 'Termin konnte nicht geändert werden. Versuche es erneut.'
@@ -126,7 +126,7 @@ async function undoMove() {
 
   moving.value = true
   try {
-    await taskStore.updateTask(task.id, move.previous)
+    await taskStore.rescheduleInstance(task.instanceId, move.previous)
     lastMove.value = null
   } catch {
     // Keep the undo action available after the task store reports the API error.
@@ -315,7 +315,7 @@ onMounted(() => {
 
     <div v-else-if="!taskStore.error || taskStore.tasks.length" class="agenda">
       <template v-for="group in dailyPlan.groups" :key="group.id">
-        <section v-if="group.id !== 'overdue' || group.tasks.length || dragged"
+        <section v-if="group.id !== 'overdue' || group.tasks.length"
           :aria-labelledby="`agenda-${group.id}`"
           :class="{ 'drop-target': dropTarget(group.id), 'drop-active': hoveredGroup === group.id }"
           @dragover="overGroup($event, group.id)" @dragleave="leaveGroup" @drop="dropOnGroup($event, group.id)">
@@ -367,7 +367,6 @@ onMounted(() => {
               <span v-else class="deadline">{{ deadlineLabel(task, group.id) }}</span>
             </li>
           </ul>
-          <p v-else-if="group.id === 'overdue' && dragged" class="state">Task hier ablegen</p>
           <p v-else-if="group.id === 'today'" class="state">
             {{ dailyPlan.totalToday && dailyPlan.completedToday === dailyPlan.totalToday
               ? 'Alle heutigen Tasks sind erledigt.'
@@ -376,6 +375,11 @@ onMounted(() => {
           <p v-else-if="group.id === 'upcoming'" class="state">Keine weiteren Termine geplant.</p>
         </section>
       </template>
+      <section v-if="dragged && !dailyPlan.overdueCount" class="drop-target state"
+        aria-label="Überfällig" :class="{ 'drop-active': hoveredGroup === 'overdue' }"
+        @dragover="overGroup($event, 'overdue')" @dragleave="leaveGroup" @drop="dropOnGroup($event, 'overdue')">
+        Überfällig · Task hier ablegen
+      </section>
     </div>
 
     <dialog ref="rescheduleDialog" class="reschedule-dialog" aria-labelledby="reschedule-heading"

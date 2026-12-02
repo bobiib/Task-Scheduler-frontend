@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { Task, CreateTaskPayload } from '../types/task'
-import { taskApi } from '../api/taskApi'
+import { taskApi, type InstanceDeadline } from '../api/taskApi'
 
 export const useTaskStore = defineStore('tasks', () => {
     const tasks = ref<Task[]>([])
@@ -80,6 +80,22 @@ export const useTaskStore = defineStore('tasks', () => {
         }
     }
 
+    async function rescheduleInstance(instanceId: number, deadline: InstanceDeadline) {
+        error.value = null
+        try {
+            const result = await taskApi.updateInstanceDeadline(instanceId, deadline)
+            const task = tasks.value.find(item => item.instanceId === instanceId)
+            if (task) {
+                task.dueDate = result.dueDate
+                task.dueTime = result.dueTime
+            }
+            return result
+        } catch (err: unknown) {
+            error.value = err instanceof Error ? err.message : 'Fehler beim Verschieben des Tasks'
+            throw err
+        }
+    }
+
     async function deleteTask(id: number) {
         error.value = null
         try {
@@ -102,6 +118,7 @@ export const useTaskStore = defineStore('tasks', () => {
         toggleTask,
         addTask,
         updateTask,
+        rescheduleInstance,
         deleteTask
     }
 })
