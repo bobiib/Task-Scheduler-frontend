@@ -12,6 +12,79 @@ const dateKey = today.toLocaleDateString('sv-SE')
 const dateTitle = new Intl.DateTimeFormat('de-DE', { dateStyle: 'full' }).format(today)
 const dueDateFormat = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short' })
 const showCompleted = ref(false)
+const display = ref<'tiles' | 'list'>('tiles')
+const rescheduleDialog = ref<HTMLDialogElement | null>(null)
+const rescheduleTask = ref<Task | null>(null)
+const customDate = ref('')
+const moving = ref(false)
+const moveError = ref('')
+const lastMove = ref<{ task: Task; previousDate: string; nextDate: string } | null>(null)
+
+function canQuickMove(task: Task) {
+  return !task.completed && !task.recurrence && !task.reminder
+    && task.scheduleType === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(task.dueDate)
+}
+
+function openReschedule(task: Task) {
+  if (moving.value) return
+  if (!canQuickMove(task)) {
+    editTask(task)
+    return
+  }
+
+  rescheduleTask.value = task
+  customDate.value = task.dueDate
+  moveError.value = ''
+  rescheduleDialog.value?.showModal()
+}
+
+function moveByDays(days: number) {
+  const date = new Date()
+  date.setDate(date.getDate() + days)
+  return moveTask(date.toLocaleDateString('sv-SE'))
+}
+
+async function moveTask(nextDate: string) {
+  const task = rescheduleTask.value
+  if (!task || !canQuickMove(task) || !nextDate || moving.value) return
+  if (nextDate === task.dueDate) {
+    rescheduleDialog.value?.close()
+    return
+  }
+
+  moving.value = true
+  moveError.value = ''
+  try {
+    const previousDate = task.dueDate
+    await taskStore.updateTask(task.id, { dueDate: nextDate })
+    lastMove.value = { task, previousDate, nextDate }
+    rescheduleDialog.value?.close()
+  } catch {
+    moveError.value = 'Termin konnte nicht geändert werden. Versuche es erneut.'
+  } finally {
+    moving.value = false
+  }
+}
+
+async function undoMove() {
+  const move = lastMove.value
+  if (!move || moving.value) return
+  const task = taskStore.tasks.find(task => task.instanceId === move.task.instanceId)
+  if (!task || !canQuickMove(task) || task.dueDate !== move.nextDate) {
+    lastMove.value = null
+    return
+  }
+
+  moving.value = true
+  try {
+    await taskStore.updateTask(task.id, { dueDate: move.previousDate })
+    lastMove.value = null
+  } catch {
+    // The task store shows the API error. Keep the undo action available to retry.
+  } finally {
+    moving.value = false
+  }
+}
 
 function taskDate(task: Task) {
   return task.dueDate === 'Heute' ? dateKey : task.dueDate
@@ -106,6 +179,10 @@ onMounted(() => {
       </div>
 
       <div class="overview-actions">
+        <div class="view-toggle" role="group" aria-label="Aufgabenansicht">
+          <button type="button" :aria-pressed="display === 'tiles'" @click="display = 'tiles'">Kacheln</button>
+          <button type="button" :aria-pressed="display === 'list'" @click="display = 'list'">Liste</button>
+        </div>
         <select class="background-picker" aria-label="Hintergrund" v-model="workspaceBackground">
           <option value="combined">Textur + Bewegung</option>
           <option value="texture">Textur</option>
@@ -152,7 +229,7 @@ onMounted(() => {
           <ul v-if="group.tasks.length || group.id === 'completed'"
             :id="group.id === 'completed' ? 'agenda-completed-list' : undefined"
             v-show="group.id !== 'completed' || showCompleted"
-            class="task-list">
+            class="task-list" :class="{ tiles: display === 'tiles' }">
             <li v-for="task in group.tasks" :key="task.instanceId" class="task-row" :class="{ complete: task.completed }">
               <button type="button" class="check" :aria-pressed="task.completed"
                 :aria-label="task.completed ? 'Wieder öffnen' : 'Als erledigt markieren'"
@@ -163,7 +240,13 @@ onMounted(() => {
               </button>
               <button type="button" class="task-name" @click="openDetail(task)">{{ task.title }}</button>
               <span v-if="task.assignee" class="assignee" :title="task.assignee.name">{{ task.assignee.name }}</span>
-              <span class="deadline">{{ deadlineLabel(task, group.id) }}</span>
+              <button v-if="!task.completed" type="button" class="deadline deadline-button"
+                :aria-label="'Termin ändern: ' + task.title"
+                :title="canQuickMove(task) ? 'Termin ändern' : 'Termin im Task bearbeiten'"
+                :disabled="moving" @click="openReschedule(task)">
+                {{ deadlineLabel(task, group.id) }}
+              </button>
+              <span v-else class="deadline">{{ deadlineLabel(task, group.id) }}</span>
             </li>
           </ul>
           <p v-else-if="group.id === 'today'" class="state">
@@ -174,6 +257,35 @@ onMounted(() => {
           <p v-else-if="group.id === 'upcoming'" class="state">Keine weiteren Termine geplant.</p>
         </section>
       </template>
+    </div>
+
+    <dialog ref="rescheduleDialog" class="reschedule-dialog" aria-labelledby="reschedule-heading"
+      @cancel="moving && $event.preventDefault()">
+      <h2 id="reschedule-heading">Termin ändern</h2>
+      <p class="reschedule-title">{{ rescheduleTask?.title }}</p>
+      <div class="presets">
+        <button type="button" :disabled="moving" @click="moveByDays(0)">Heute</button>
+        <button type="button" :disabled="moving" @click="moveByDays(1)">Morgen</button>
+      </div>
+      <form class="date-form" @submit.prevent="moveTask(customDate)">
+        <label for="quick-task-date">Datum auswählen</label>
+        <input id="quick-task-date" v-model="customDate" type="date" required :disabled="moving" />
+        <p v-if="moveError" class="move-error" role="alert">{{ moveError }}</p>
+        <div class="dialog-actions">
+          <button type="button" :disabled="moving" @click="rescheduleDialog?.close()">Abbrechen</button>
+          <button type="submit" class="btn-primary" :disabled="moving">Verschieben</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div v-if="lastMove" class="move-feedback">
+      <span role="status">Termin geändert.</span>
+      <button type="button" :disabled="moving" @click="undoMove">Rückgängig</button>
+      <button type="button" aria-label="Hinweis schließen" :disabled="moving" @click="lastMove = null">
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="m4 4 8 8m0-8-8 8" />
+        </svg>
+      </button>
     </div>
 
     <TaskDetailDrawer 
@@ -281,6 +393,85 @@ onMounted(() => {
 .deadline { grid-column: 4; text-align: right; font-variant-numeric: tabular-nums; }
 .assignee, .deadline, .state { color: var(--text-secondary); }
 .state { padding: 12px; font-size: .84rem; }
+
+.view-toggle { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--bg-card); }
+.view-toggle button { min-height: 33px; padding-inline: 8px; border-radius: 4px; font-size: .8rem; color: var(--text-secondary); }
+.view-toggle button[aria-pressed="true"] { background: var(--primary-light); color: var(--primary-hover); font-weight: 650; }
+.deadline-button { min-height: 28px; justify-self: end; text-decoration: underline; text-decoration-color: #9bac9f; text-underline-offset: 3px; }
+.deadline-button:hover { color: var(--primary-hover); }
+.task-list.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 10px;
+  padding-block: 10px 0;
+  background: transparent;
+  border: 0;
+  overflow: visible;
+}
+.tiles .task-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-content: start;
+  min-height: 80px;
+  gap: 7px 9px;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-card);
+}
+.tiles .task-row.complete { background: var(--primary-light); }
+.tiles .check { grid-row: 1 / span 2; align-self: start; }
+.tiles .task-name { grid-column: 2 / -1; }
+.tiles .assignee { grid-column: 2; grid-row: 2; }
+.tiles .deadline { grid-column: 3; grid-row: 2; }
+.reschedule-dialog {
+  inset: 0;
+  margin: auto;
+  width: min(360px, calc(100% - 32px));
+  padding: 18px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+}
+.reschedule-dialog::backdrop { background: #192f2660; }
+.reschedule-dialog h2 { font-size: 1.15rem; }
+.reschedule-title { margin: 5px 0 14px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.presets, .dialog-actions { display: flex; gap: 8px; }
+.presets button, .dialog-actions button:first-child {
+  min-height: 36px;
+  padding-inline: 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  color: var(--text-primary);
+}
+.presets button:hover { background: var(--primary-light); }
+.date-form { display: grid; gap: 7px; margin-top: 14px; }
+.date-form label { font-size: .82rem; font-weight: 650; }
+.date-form input {
+  min-width: 0;
+  min-height: 38px;
+  padding-inline: 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  font: inherit;
+}
+.dialog-actions { justify-content: flex-end; margin-top: 6px; }
+.move-error { color: #a13e32; font-size: .82rem; }
+.move-feedback {
+  position: fixed;
+  z-index: 10;
+  inset: auto 20px 20px auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+  background: var(--bg-card);
+  font-size: .84rem;
+}
+.move-feedback button { color: var(--primary); font-weight: 650; }
 
 @media (max-width: 620px) {
   .overview-header { margin-bottom: 22px; }
