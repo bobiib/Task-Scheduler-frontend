@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ApiError, apiClient } from '../api/client'
+import { ApiError, apiClient, sessionTokenKey } from '../api/client'
 
 const route = useRoute()
 const router = useRouter()
@@ -35,7 +35,7 @@ async function submit() {
       registering.value ? '/auth/register' : '/auth/login',
       registering.value ? { name, email, password } : { email, password },
     )
-    sessionStorage.setItem('task-scheduler-token', result.token)
+    sessionStorage.setItem(sessionTokenKey, result.token)
     await router.push({ name: 'overview' })
   } catch (error: unknown) {
     if (error instanceof ApiError && registering.value && error.status === 409) {

@@ -15,11 +15,12 @@ const {
   labelOptions, assigneeGroups, timeframeOptions, hasActiveFilters,
   resetFilters, loadFilterOptions, filteredTasks,
 } = useTaskFilters()
-const todayCount = computed(() => {
-  const today = new Date().toLocaleDateString('sv-SE')
-  return taskStore.tasks.filter(task => task.dueDate === today || task.dueDate === 'Heute').length
-})
-const visibleOpenCount = computed(() => filteredTasks.value.filter(task => !task.completed).length)
+const today = new Date()
+const dateKey = today.toLocaleDateString('sv-SE')
+const dateTitle = new Intl.DateTimeFormat('de-DE', { dateStyle: 'full' }).format(today)
+const todayCount = computed(() =>
+  taskStore.openTasks.filter(task => task.dueDate === dateKey || task.dueDate === 'Heute').length
+)
 const currentView = ref<'grid' | 'list'>('grid')
 const isModalOpen = ref(false)
 const isDrawerOpen = ref(false)
@@ -60,7 +61,7 @@ onMounted(() => {
   <div class="overview-container">
     <div class="overview-header">
       <div>
-        <h1 class="page-title">Meine Tasks</h1>
+        <h1 class="page-title"><time :datetime="dateKey">{{ dateTitle }}</time></h1>
       </div>
 
       <button type="button" class="btn-primary" @click="isModalOpen = true">
@@ -77,7 +78,7 @@ onMounted(() => {
       <button type="button" class="retry-btn" @click="taskStore.fetchTasks">Wiederholen</button>
     </div>
 
-    <dl class="stats-grid" aria-label="Aufgabenübersicht">
+    <dl class="task-summary" aria-label="Aufgabenübersicht">
       <div class="stat-today">
         <dt>Heute fällig</dt>
         <dd>{{ todayCount }}</dd>
@@ -154,7 +155,6 @@ onMounted(() => {
 
     <div class="section-title-row">
       <h2 class="section-title">Aktuelle Tasks</h2>
-      <span class="tasks-count">{{ visibleOpenCount }} offen</span>
     </div>
 
     <div v-if="taskStore.loading" class="loading-state">
@@ -209,9 +209,10 @@ onMounted(() => {
 }
 
 .page-title {
-  font-size: 1.85rem;
+  font-size: clamp(1.65rem, 4vw, 2.5rem);
+  line-height: 1.2;
   font-weight: 700;
-  color: #1E293B;
+  color: var(--text-primary);
   letter-spacing: -0.02em;
 }
 
@@ -252,52 +253,24 @@ onMounted(() => {
   font-size: 0.8rem;
 }
 
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
-  width: min(100%, 29rem);
-  gap: 12px;
+.task-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-color);
 }
-
-.stats-grid > div {
-  display: grid;
-  align-content: center;
-  aspect-ratio: 1.18;
-  min-width: 0;
-  padding: 12px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-sm);
-  background: var(--bg-card);
-}
-
-.stats-grid .stat-today {
-  background: var(--primary-light);
-}
-
-.stats-grid .stat-today dt,
-.stats-grid .stat-today dd {
-  color: var(--primary-hover);
-}
-
-.stats-grid dt {
-  font-size: .875rem;
-  color: var(--text-secondary);
-}
-
-.stats-grid dd {
-  margin-top: 4px;
-  font-size: 1.875rem;
-  font-weight: 600;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
+.task-summary > div { display: flex; align-items: baseline; gap: 5px; }
+.task-summary dt { font-size: .83rem; color: var(--text-secondary); }
+.task-summary dd { order: -1; font-weight: 650; font-variant-numeric: tabular-nums; }
+.task-summary .stat-today dt, .stat-today dd { color: var(--primary-hover); }
 
 .filter-bar {
   flex-wrap: wrap;
   background: #FFFFFF;
   border: 1px solid #E2E8F0;
-  border-radius: 16px;
-  padding: 10px 16px;
+  border-radius: 8px;
+  padding: 10px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -316,7 +289,7 @@ onMounted(() => {
   outline: none;
   width: 100%;
   font-size: 0.9rem;
-  color: #1E293B;
+  color: var(--text-primary);
   font-family: inherit;
 }
 
@@ -326,7 +299,7 @@ onMounted(() => {
 }
 
 .search-input::placeholder {
-  color: #94A3B8;
+  color: var(--text-secondary);
 }
 
 .filter-actions {
@@ -356,7 +329,7 @@ onMounted(() => {
 
 .chevron {
   font-size: 0.75rem;
-  color: #94A3B8;
+  color: var(--text-secondary);
 }
 
 .view-switch {
@@ -390,13 +363,7 @@ onMounted(() => {
 .section-title {
   font-size: 1.15rem;
   font-weight: 700;
-  color: #1E293B;
-}
-
-.tasks-count {
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: #64748B;
+  color: var(--text-primary);
 }
 
 .tasks-grid {

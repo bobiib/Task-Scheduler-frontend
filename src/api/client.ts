@@ -1,5 +1,7 @@
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api'
 
+export const sessionTokenKey = 'task-scheduler-token'
+
 interface ApiErrorResponse {
     error?: {
         code?: string
@@ -47,7 +49,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 }
 
 export const apiClient = {
-    get: <T>(endpoint: string) => request<T>(endpoint, { method: 'GET' }),
+    get: <T>(endpoint: string, headers?: Record<string, string>) => request<T>(endpoint, { method: 'GET', headers }),
     post: <T>(endpoint: string, body: unknown) => request<T>(endpoint, { method: 'POST', body: JSON.stringify(body) }),
     patch: <T>(endpoint: string, body: unknown) => request<T>(endpoint, { method: 'PATCH', body: JSON.stringify(body) }),
     delete: <T>(endpoint: string) => request<T>(endpoint, { method: 'DELETE' })
