@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { ref, onMounted, onUnmounted, computed, nextTick } from 'vue'
 
 type DropdownOption = string | { value: string; label: string }
 
@@ -27,25 +27,40 @@ const emit = defineEmits<{
 
 const isOpen = ref(false)
 const dropdownRef = ref<HTMLElement | null>(null)
+const searchInputRef = ref<HTMLInputElement | null>(null)
+const dropdownSearch = ref('')
 
-function toggleOpen() {
-  isOpen.value = !isOpen.value
+function closeDropdown() {
+  isOpen.value = false
+  dropdownSearch.value = ''
+}
+
+async function toggleOpen() {
+  if (isOpen.value) {
+    closeDropdown()
+    return
+  }
+  isOpen.value = true
+  if (showSearch.value) {
+    await nextTick()
+    searchInputRef.value?.focus()
+  }
 }
 
 function selectOption(val: string) {
   emit('update:modelValue', val)
-  isOpen.value = false
+  closeDropdown()
 }
 
 function handleClickOutside(event: MouseEvent) {
   if (dropdownRef.value && !dropdownRef.value.contains(event.target as Node)) {
-    isOpen.value = false
+    closeDropdown()
   }
 }
 
 function handleKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape') {
-    isOpen.value = false
+    closeDropdown()
   }
 }
 
@@ -67,6 +82,24 @@ const menuGroups = computed(() => {
       typeof option === 'string' ? { value: option, label: option } : option
     ),
   }))
+})
+
+const selectableCount = computed(() =>
+  menuGroups.value.flatMap(group => group.options).filter(option => option.value !== 'Alle').length
+)
+
+const showSearch = computed(() => selectableCount.value > 5)
+
+const filteredMenuGroups = computed(() => {
+  const query = dropdownSearch.value.trim().toLowerCase()
+  if (!showSearch.value || !query) return menuGroups.value
+
+  return menuGroups.value
+    .map(group => ({
+      name: group.name,
+      options: group.options.filter(option => option.label.toLowerCase().includes(query)),
+    }))
+    .filter(group => group.options.length > 0)
 })
 
 const displayLabel = computed(() => {
@@ -105,7 +138,21 @@ const isActive = computed(() => props.modelValue !== 'Alle')
     </button>
 
     <div v-if="isOpen" class="dropdown-menu">
-      <div v-for="group in menuGroups" :key="group.name" class="group-wrapper">
+      <div v-if="showSearch" class="dropdown-search" @click.stop>
+        <input
+          ref="searchInputRef"
+          v-model="dropdownSearch"
+          type="text"
+          placeholder="Suchen ..."
+          aria-label="Filteroptionen durchsuchen"
+        />
+      </div>
+
+      <div v-if="filteredMenuGroups.length === 0" class="dropdown-empty">
+        Keine Treffer
+      </div>
+
+      <div v-for="group in filteredMenuGroups" :key="group.name" class="group-wrapper">
         <div v-if="group.name" class="group-title">{{ group.name }}</div>
         <div
           v-for="option in group.options"
@@ -194,6 +241,39 @@ const isActive = computed(() => props.modelValue !== 'Alle')
   box-shadow: 0 12px 28px -4px rgba(15, 23, 42, 0.12), 0 4px 10px -2px rgba(15, 23, 42, 0.04);
   z-index: 100;
   animation: dropdownPop 0.12s ease-out;
+}
+
+.dropdown-search {
+  padding: 2px 2px 6px 2px;
+  position: sticky;
+  top: 0;
+  background: #FFFFFF;
+  z-index: 1;
+}
+
+.dropdown-search input {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-family: inherit;
+  color: #1E293B;
+  background: #F8FAFC;
+  outline: none;
+}
+
+.dropdown-search input:focus {
+  border-color: #5243E0;
+  background: #FFFFFF;
+}
+
+.dropdown-empty {
+  padding: 10px 12px;
+  font-size: 0.82rem;
+  color: #94A3B8;
+  text-align: center;
 }
 
 @keyframes dropdownPop {

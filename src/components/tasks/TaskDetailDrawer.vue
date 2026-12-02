@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { Task, TaskLabel, TaskReminder, ReminderUnit } from '../../types/task'
-import { taskApi } from '../../api/taskApi' 
+import { taskApi } from '../../api/taskApi'
+import { isTaskOverdue } from '../../composables/useTaskFilters'
 
 const props = defineProps<{
   task: Task | null
@@ -24,6 +25,8 @@ const primaryLabel = computed<TaskLabel>(() => {
   }
   return { id: 0, name: 'Task', color: 'development' }
 })
+
+const isOverdue = computed(() => (props.task ? isTaskOverdue(props.task) : false))
 
 async function loadReminders(taskId: number) {
   isLoadingReminders.value = true
@@ -101,8 +104,8 @@ function calculateReminderTime(dueDateStr: string, dueTimeStr: string | null | u
         <div class="detail-grid">
           <div class="detail-item">
             <span class="detail-label">Fällig</span>
-            <strong class="detail-value">
-              {{ task.dueDate }}{{ task.dueTime ? ` · ${task.dueTime}` : '' }}
+            <strong class="detail-value" :class="{ 'detail-overdue': isOverdue }">
+              {{ task.dueDate }}{{ task.dueTime ? ` · ${task.dueTime.slice(0, 5)}` : '' }}
             </strong>
           </div>
 
@@ -291,6 +294,11 @@ function calculateReminderTime(dueDateStr: string, dueTimeStr: string | null | u
   font-size: 0.9rem;
   color: #1E293B;
   font-weight: 600;
+}
+
+.detail-overdue {
+  color: #DC2626;
+  font-weight: 700;
 }
 
 .status-open {

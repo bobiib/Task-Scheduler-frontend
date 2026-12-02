@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Task, TaskLabel } from '../../types/task'
+import { isTaskOverdue } from '../../composables/useTaskFilters'
 
 const props = defineProps<{
   task: Task
@@ -36,6 +37,8 @@ const isDueToday = computed(() => {
   return props.task.dueDate === today || props.task.dueDate === 'Heute'
 })
 
+const isOverdue = computed(() => isTaskOverdue(props.task))
+
 const dueDateLabel = computed(() => {
   const date = props.task.dueDate
   const isoDate = date.match(/^(\d{4})-(\d{2})-(\d{2})$/)
@@ -69,7 +72,7 @@ const dueDateLabel = computed(() => {
       </button>
     </div>
 
-    <div class="due-row" :class="{ 'due-today': isDueToday }">
+    <div class="due-row" :class="{ 'due-overdue': isOverdue, 'due-today': !isOverdue && isDueToday }">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
         <rect x="3" y="4" width="18" height="18" rx="2"></rect>
         <line x1="3" y1="10" x2="21" y2="10"></line>
@@ -234,6 +237,11 @@ const dueDateLabel = computed(() => {
 
 .due-row.due-today {
   color: #92400E;
+}
+
+.due-row.due-overdue {
+  color: #DC2626;
+  font-weight: 700;
 }
 
 .chips-row {

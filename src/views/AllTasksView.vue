@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import type { Task } from '../types/task'
 import { useTaskStore } from '../stores/taskStore'
 import TaskCard from '../components/tasks/TaskCard.vue'
 import TaskDetailDrawer from '../components/tasks/TaskDetailDrawer.vue'
 import TaskModal from '../components/tasks/TaskModal.vue'
 import FilterDropdown from '../components/tasks/FilterDropdown.vue'
-import { useTaskFilters } from '../composables/useTaskFilters'
+import { isTaskOverdue, useTaskFilters } from '../composables/useTaskFilters'
 
+const route = useRoute()
 const taskStore = useTaskStore()
+const handledDeepLink = ref<string | null>(null)
 const {
   selectedStatus, searchQuery, selectedLabel, selectedAssignee, selectedTimeframe,
   labelOptions, assigneeGroups, timeframeOptions, hasActiveFilters,
@@ -22,6 +25,29 @@ const selectedInstanceId = ref<number | null>(null)
 const editingTask = ref<Task | null>(null)
 const selectedTask = computed(() =>
   taskStore.tasks.find(task => task.instanceId === selectedInstanceId.value) ?? null
+)
+
+watch(
+  () => [route.query.task, taskStore.tasks] as const,
+  ([taskParam, tasks]) => {
+    const raw = typeof taskParam === 'string' ? taskParam : null
+    if (!raw) {
+      handledDeepLink.value = null
+      return
+    }
+    if (handledDeepLink.value === raw || tasks.length === 0) return
+
+    const targetId = Number(raw)
+    if (!Number.isFinite(targetId)) return
+
+    const matching = tasks.filter(t => t.id === targetId || t.instanceId === targetId)
+    const match = matching.find(t => !t.completed) ?? matching[0]
+    if (match) {
+      handledDeepLink.value = raw
+      openDetail(match)
+    }
+  },
+  { immediate: true }
 )
 
 onMounted(() => {
@@ -197,7 +223,7 @@ function deleteTask(id: number) {
           </div>
 
           <div role="cell">
-            <div class="date-chip" :class="{ urgent: t.isDueToday }">
+            <div class="date-chip" :class="{ overdue: isTaskOverdue(t), urgent: !isTaskOverdue(t) && t.isDueToday }">
               <span>{{ t.dueDate }}{{ t.dueTime ? ` · ${t.dueTime.slice(0, 5)}` : '' }}</span>
             </div>
           </div>
@@ -520,6 +546,11 @@ function deleteTask(id: number) {
 .date-chip.urgent {
   color: #D97706;
   font-weight: 600;
+}
+
+.date-chip.overdue {
+  color: #DC2626;
+  font-weight: 700;
 }
 
 .repeat-chip {
