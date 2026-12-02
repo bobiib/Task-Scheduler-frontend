@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted } from 'vue'
 import type { Task } from '../types/task'
+import { workspaceBackground } from '../composables/useWorkspaceBackground'
 import { useTaskStore } from '../stores/taskStore'
 import TaskDetailDrawer from '../components/tasks/TaskDetailDrawer.vue'
 import TaskModal from '../components/tasks/TaskModal.vue'
@@ -11,13 +12,6 @@ const dateKey = today.toLocaleDateString('sv-SE')
 const dateTitle = new Intl.DateTimeFormat('de-DE', { dateStyle: 'full' }).format(today)
 const dueDateFormat = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short' })
 const showCompleted = ref(false)
-const savedBackground = sessionStorage.getItem('overview-background')
-const backgroundStyle = ref(savedBackground === 'texture' || savedBackground === 'motion' ? savedBackground : 'combined')
-
-function changeBackground(event: Event) {
-  backgroundStyle.value = (event.target as HTMLSelectElement).value
-  sessionStorage.setItem('overview-background', backgroundStyle.value)
-}
 
 function taskDate(task: Task) {
   return task.dueDate === 'Heute' ? dateKey : task.dueDate
@@ -105,14 +99,14 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="overview-container" :data-overview-background="backgroundStyle">
+  <div class="overview-container">
     <div class="overview-header">
       <div>
         <h1 class="page-title"><time :datetime="dateKey">{{ dateTitle }}</time></h1>
       </div>
 
       <div class="overview-actions">
-        <select class="background-picker" aria-label="Hintergrund" :value="backgroundStyle" @change="changeBackground">
+        <select class="background-picker" aria-label="Hintergrund" v-model="workspaceBackground">
           <option value="combined">Textur + Bewegung</option>
           <option value="texture">Textur</option>
           <option value="motion">Bewegung</option>
