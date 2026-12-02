@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import type { Task } from '../types/task'
 import { useTaskStore } from '../stores/taskStore'
 import { useLabelStore } from '../stores/labelStore'
@@ -22,6 +22,15 @@ const selectedUser = ref('Alle')
 const selectedLabel = ref('Alle')
 
 const currentDate = ref(new Date())
+const narrowScreen = window.matchMedia('(max-width: 680px)')
+const isNarrow = ref(narrowScreen.matches)
+const chosenView = ref<'day' | 'week' | null>(null)
+const isDayView = computed(() => (chosenView.value ?? (isNarrow.value ? 'day' : 'week')) === 'day')
+const calendar = ref<HTMLElement | null>(null)
+
+function updateViewport(event: MediaQueryListEvent) {
+  isNarrow.value = event.matches
+}
 const weekTasks = ref<Task[]>([])
 const selectedTask = computed(() =>
   weekTasks.value.find(task => task.instanceId === selectedInstanceId.value) ?? null
@@ -53,13 +62,17 @@ function updateClock() {
 
 onMounted(() => {
   updateClock()
+  narrowScreen.addEventListener('change', updateViewport)
   loadWeek()
   if (taskStore.tasks.length === 0) taskStore.fetchTasks()
   if (labelStore.labels.length === 0) labelStore.fetchLabels()
   if (teamStore.users.length === 0) teamStore.fetchTeams()
 })
 
-onUnmounted(() => clearTimeout(clock))
+onUnmounted(() => {
+  clearTimeout(clock)
+  narrowScreen.removeEventListener('change', updateViewport)
+})
 
 // Montag der aktuellen Woche
 const startOfWeek = computed(() => {
@@ -101,6 +114,11 @@ const weekDays = computed(() => {
   return days
 })
 
+const visibleDays = computed(() =>
+  isDayView.value ? weekDays.value.filter(day => day.isoDate === toIsoDate(currentDate.value)) : weekDays.value
+)
+const dayTitle = computed(() => currentDate.value.toLocaleDateString('de-CH', { dateStyle: 'long' }))
+
 const weekRangeText = computed(() => {
   const first = weekDays.value[0]?.formatted
   const last = weekDays.value[weekDays.value.length - 1]?.formatted
@@ -126,20 +144,22 @@ watch(() => weekDays.value[0]?.isoDate, loadWeek)
 watch(() => taskStore.tasks, loadWeek, { deep: true })
 
 // Navigation
-function prevWeek() {
-  const d = new Date(currentDate.value)
-  d.setDate(d.getDate() - 7)
-  currentDate.value = d
+function moveCalendar(direction: -1 | 1) {
+  const date = new Date(currentDate.value)
+  date.setDate(date.getDate() + direction * (isDayView.value ? 1 : 7))
+  currentDate.value = date
 }
 
-function nextWeek() {
-  const d = new Date(currentDate.value)
-  d.setDate(d.getDate() + 7)
-  currentDate.value = d
-}
-
-function goToToday() {
+async function goToToday() {
   currentDate.value = new Date()
+  await nextTick()
+
+  const time = currentTime.value.slot
+  const nearestSlot = timeSlots.find(slot => slot >= time) ?? timeSlots.at(-1)
+  const anchor = calendar.value?.querySelector('.now-line')
+    ?? calendar.value?.querySelector(`[data-slot="${nearestSlot}"] .today-col`)
+  const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+  anchor?.scrollIntoView({ behavior, block: 'center', inline: 'center' })
 }
 
 // Drawer & Aktionen
@@ -290,29 +310,34 @@ function getLabelColor(task: Task): string {
     <div class="timeline-nav-bar">
       <div class="nav-left">
         <div class="nav-controls">
-          <button type="button" class="nav-arrow-btn" @click="prevWeek" title="Vorherige Woche">
+          <button type="button" class="nav-arrow-btn" @click="moveCalendar(-1)" :aria-label="isDayView ? 'Vorheriger Tag' : 'Vorherige Woche'">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5">
               <polyline points="15 18 9 12 15 6"></polyline>
             </svg>
           </button>
           <button type="button" class="today-btn" @click="goToToday">Heute</button>
-          <button type="button" class="nav-arrow-btn" @click="nextWeek" title="Nächste Woche">
+          <button type="button" class="nav-arrow-btn" @click="moveCalendar(1)" :aria-label="isDayView ? 'Nächster Tag' : 'Nächste Woche'">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5">
               <polyline points="9 18 15 12 9 6"></polyline>
             </svg>
           </button>
         </div>
-        <strong class="range-label">{{ weekRangeText }}</strong>
+        <strong class="range-label" aria-live="polite">{{ isDayView ? dayTitle : weekRangeText }}</strong>
+      </div>
+      <div class="calendar-views" role="group" aria-label="Kalenderansicht">
+        <button type="button" :aria-pressed="isDayView" @click="chosenView = 'day'">Tag</button>
+        <button type="button" :aria-pressed="!isDayView" @click="chosenView = 'week'">Woche</button>
       </div>
     </div>
 
     <!-- Kalender-Raster -->
-    <div class="calendar-card" tabindex="0" role="region" aria-label="Wochenkalender">
+    <div ref="calendar" class="calendar-card" :class="{ 'day-view': isDayView }"
+      tabindex="0" role="region" :aria-label="isDayView ? 'Tageskalender' : 'Wochenkalender'">
       <!-- Kopfzeile: Wochentage -->
       <div class="calendar-head">
         <div class="time-col-header">Zeit</div>
         <div 
-          v-for="day in weekDays" 
+          v-for="day in visibleDays"
           :key="day.isoDate"
           class="day-col-header"
           :class="{ 'is-today': day.isToday }"
@@ -328,13 +353,14 @@ function getLabelColor(task: Task): string {
           v-for="slot in timeSlots" 
           :key="slot" 
           class="calendar-row"
+          :data-slot="slot"
         >
           <!-- Spalte links: Uhrzeit -->
           <div class="time-label-cell">{{ slot }}</div>
 
           <!-- 7 Spalten für Mo bis So -->
           <div 
-            v-for="day in weekDays" 
+            v-for="day in visibleDays"
             :key="day.isoDate"
             class="slot-cell"
             :class="{ 'today-col': day.isToday }"
@@ -821,6 +847,31 @@ function getLabelColor(task: Task): string {
 }
 .calendar-card { overflow-x: auto; box-shadow: none; }
 .calendar-head, .calendar-row { min-width: 760px; }
+.day-view :is(.calendar-head, .calendar-row) {
+  min-width: 0;
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+.calendar-views {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-card);
+}
+.calendar-views button {
+  min-height: 32px;
+  padding-inline: 9px;
+  border-radius: 4px;
+  color: var(--text-secondary);
+  font-size: .82rem;
+}
+.calendar-views button[aria-pressed="true"] {
+  color: var(--primary-hover);
+  background: var(--primary-light);
+  font-weight: 650;
+}
+.timeline-nav-bar { flex-wrap: wrap; gap: 10px; }
 .slot-cell.today-col, .day-header.is-today { background: var(--primary-light); }
 .timeline-card, .timeline-card:hover { box-shadow: none; }
 .toolbar { box-shadow: none; }
