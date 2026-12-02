@@ -207,14 +207,14 @@ function calculateReminderTime(dueDateStr: string, dueTimeStr: string | null | u
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  border-bottom: 1px solid #F1F5F9;
+  border-bottom: 1px solid var(--bg-main);
 }
 
 .drawer-title {
   font-size: 1.5rem;
   overflow-wrap: anywhere;
   font-weight: 700;
-  color: #202b25;
+  color: var(--text-primary);
   line-height: 1.3;
 }
 
@@ -223,9 +223,9 @@ function calculateReminderTime(dueDateStr: string, dueTimeStr: string | null | u
   height: 32px;
   flex-shrink: 0;
   border-radius: 8px;
-  background: #F8FAFC;
-  border: 1px solid #d9e2dc;
-  color: #53635a;
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -233,8 +233,8 @@ function calculateReminderTime(dueDateStr: string, dueTimeStr: string | null | u
 }
 
 .close-button:hover {
-  background: #F1F5F9;
-  color: #202b25;
+  background: var(--bg-main);
+  color: var(--text-primary);
 }
 
 .drawer-body {
@@ -244,7 +244,7 @@ function calculateReminderTime(dueDateStr: string, dueTimeStr: string | null | u
 }
 
 .drawer-desc {
-  color: #53635a;
+  color: var(--text-secondary);
   font-size: 0.95rem;
   line-height: 1.5;
   margin-bottom: 24px;
@@ -273,7 +273,7 @@ function calculateReminderTime(dueDateStr: string, dueTimeStr: string | null | u
 
 .detail-value {
   font-size: 0.9rem;
-  color: #202b25;
+  color: var(--text-primary);
   font-weight: 600;
 }
 
@@ -297,7 +297,7 @@ function calculateReminderTime(dueDateStr: string, dueTimeStr: string | null | u
 
 .drawer-footer {
   padding: 20px 28px;
-  border-top: 1px solid #F1F5F9;
+  border-top: 1px solid var(--bg-main);
   display: flex;
   justify-content: flex-end;
   gap: 8px;
@@ -309,11 +309,11 @@ function calculateReminderTime(dueDateStr: string, dueTimeStr: string | null | u
 .secondary-button {
   padding: 10px 16px;
   border-radius: 10px;
-  background: #F8FAFC;
-  border: 1px solid #d9e2dc;
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
   font-size: 0.85rem;
   font-weight: 600;
-  color: #53635a;
+  color: var(--text-secondary);
 }
 
 .primary-button {
@@ -333,8 +333,8 @@ function calculateReminderTime(dueDateStr: string, dueTimeStr: string | null | u
 }
 
 .reminders-section {
-  background: #F8FAFC;
-  border: 1px solid #d9e2dc;
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
   border-radius: 12px;
   padding: 14px 16px;
   margin-bottom: 20px;
@@ -355,7 +355,7 @@ function calculateReminderTime(dueDateStr: string, dueTimeStr: string | null | u
   align-items: center;
   padding: 8px 12px;
   background: #fff;
-  border: 1px solid #d9e2dc;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
 }
 
@@ -367,13 +367,13 @@ function calculateReminderTime(dueDateStr: string, dueTimeStr: string | null | u
 
 .reminder-lead {
   font-size: 0.88rem;
-  color: #202b25;
+  color: var(--text-primary);
   font-weight: 600;
 }
 
 .reminder-time {
   font-size: 0.78rem;
-  color: #53635a;
+  color: var(--text-secondary);
 }
 
 .reminder-status-badge {
@@ -389,8 +389,8 @@ function calculateReminderTime(dueDateStr: string, dueTimeStr: string | null | u
 }
 
 .badge-inactive {
-  background-color: #F1F5F9;
-  color: #53635a;
+  background-color: var(--bg-main);
+  color: var(--text-secondary);
 }
 
 .reminders-loading,

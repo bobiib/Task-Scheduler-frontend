@@ -126,7 +126,7 @@ const dueDateLabel = computed(() => {
   min-width: 0;
   overflow-wrap: anywhere;
   background: #fff;
-  border: 1px solid #d9e2dc;
+  border: 1px solid var(--border-color);
   border-radius: 12px;
   padding: 20px;
   display: flex;
@@ -218,7 +218,7 @@ const dueDateLabel = computed(() => {
 .task-title {
   font-size: 1.05rem;
   font-weight: 700;
-  color: #202b25;
+  color: var(--text-primary);
   line-height: 1.35;
 }
 
@@ -227,7 +227,7 @@ const dueDateLabel = computed(() => {
   align-items: center;
   gap: 6px;
   font-size: 0.8rem;
-  color: #53635a;
+  color: var(--text-secondary);
   font-weight: 500;
   margin-bottom: 12px;
 }
@@ -251,11 +251,11 @@ const dueDateLabel = computed(() => {
   align-items: center;
   gap: 5px;
   padding: 4px 9px;
-  background-color: #F8FAFC;
-  border: 1px solid #d9e2dc;
+  background-color: var(--bg-main);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   font-size: 0.75rem;
-  color: #53635a;
+  color: var(--text-secondary);
   font-weight: 500;
 }
 
@@ -276,7 +276,7 @@ const dueDateLabel = computed(() => {
   justify-content: space-between;
   margin-top: auto;
   padding-top: 14px;
-  border-top: 1px solid #F1F5F9;
+  border-top: 1px solid var(--bg-main);
 }
 
 .assignee-box {
@@ -303,7 +303,7 @@ const dueDateLabel = computed(() => {
 .assignee-name {
   font-size: 0.8rem;
   font-weight: 500;
-  color: #475569;
+  color: var(--text-secondary);
 }
 
 .more-btn {
@@ -317,7 +317,7 @@ const dueDateLabel = computed(() => {
 }
 
 .more-btn:hover {
-  color: #202b25;
-  background-color: #F1F5F9;
+  color: var(--text-primary);
+  background-color: var(--bg-main);
 }
 </style>

@@ -133,8 +133,8 @@ const isActive = computed(() => props.modelValue !== 'Alle')
   height: 38px;
   padding: 0 13px;
   border-radius: 6px;
-  border: 1px solid #d9e2dc;
-  background-color: #F8FAFC;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-main);
   color: #334155;
   font-size: 0.84rem;
   font-weight: 500;
@@ -157,7 +157,6 @@ const isActive = computed(() => props.modelValue !== 'Alle')
 .dropdown-trigger:focus-visible {
   background-color: #fff;
   border-color: #245e48;
-  box-shadow: 0 0 0 3px rgba(36, 94, 72, 0.12);
 }
 
 .dropdown-trigger.is-active {
@@ -168,7 +167,7 @@ const isActive = computed(() => props.modelValue !== 'Alle')
 }
 
 .chevron-icon {
-  color: #53635a;
+  color: var(--text-secondary);
   transition: transform 0.2s ease;
   flex-shrink: 0;
 }
@@ -189,7 +188,7 @@ const isActive = computed(() => props.modelValue !== 'Alle')
   max-height: 280px;
   overflow-y: auto;
   background: #fff;
-  border: 1px solid #d9e2dc;
+  border: 1px solid var(--border-color);
   border-radius: 12px;
   padding: 6px;
   box-shadow: 0 12px 28px -4px rgba(15, 23, 42, 0.12), 0 4px 10px -2px rgba(15, 23, 42, 0.04);
@@ -210,7 +209,7 @@ const isActive = computed(() => props.modelValue !== 'Alle')
 
 .group-wrapper:not(:first-child) {
   margin-top: 6px;
-  border-top: 1px solid #F1F5F9;
+  border-top: 1px solid var(--bg-main);
   padding-top: 6px;
 }
 
@@ -239,7 +238,7 @@ const isActive = computed(() => props.modelValue !== 'Alle')
 }
 
 .dropdown-item:hover {
-  background-color: #F8FAFC;
+  background-color: var(--bg-main);
   color: #0F172A;
 }
 

@@ -225,7 +225,6 @@ function getLabelColor(task: Task): string {
     <div class="page-header">
       <div>
         <h1 class="page-title">Timeline</h1>
-        <p class="page-subtitle">Behalte alle Tasks auf einer Zeitachse im Blick.</p>
       </div>
 
       <button type="button" class="btn-primary" @click="isModalOpen = true">
@@ -247,14 +246,14 @@ function getLabelColor(task: Task): string {
         <input 
           v-model="searchQuery" 
           type="text" 
-          placeholder="Tasks durchsuchen ..." 
+          placeholder="Tasks durchsuchen ..." aria-label="Tasks durchsuchen"
           class="search-input"
         />
       </div>
 
       <div class="filter-actions">
         <div class="select-wrapper">
-          <select v-model="selectedUser" class="filter-select">
+          <select v-model="selectedUser" class="filter-select" aria-label="Person filtern">
             <option value="Alle">User: Alle</option>
             <option v-for="user in teamStore.users" :key="user.id" :value="user.name">
               {{ user.name }}
@@ -263,7 +262,7 @@ function getLabelColor(task: Task): string {
         </div>
 
         <div class="select-wrapper">
-          <select v-model="selectedLabel" class="filter-select">
+          <select v-model="selectedLabel" class="filter-select" aria-label="Label filtern">
             <option value="Alle">Label: Alle</option>
             <option v-for="label in labelStore.labels" :key="label.id" :value="label.name">
               {{ label.name }}
@@ -294,7 +293,7 @@ function getLabelColor(task: Task): string {
     </div>
 
     <!-- Kalender-Raster -->
-    <div class="calendar-card">
+    <div class="calendar-card" tabindex="0" role="region" aria-label="Wochenkalender">
       <!-- Kopfzeile: Wochentage -->
       <div class="calendar-head">
         <div class="time-col-header">Zeit</div>
@@ -399,17 +398,12 @@ function getLabelColor(task: Task): string {
 }
 
 .page-title {
-  font-size: 1.85rem;
+  font-size: clamp(1.7rem, 4vw, 2.25rem);
   font-weight: 700;
-  color: #1E293B;
+  color: var(--text-primary);
   letter-spacing: -0.02em;
 }
 
-.page-subtitle {
-  color: #64748B;
-  margin-top: 4px;
-  font-size: 0.95rem;
-}
 
 .btn-primary {
   display: inline-flex;
@@ -422,18 +416,16 @@ function getLabelColor(task: Task): string {
   padding: 10px 20px;
   border-radius: 12px;
   transition: all 0.2s;
-  box-shadow: 0 4px 14px rgba(82, 67, 224, 0.3);
 }
 
 .btn-primary:hover {
   background-color: var(--primary-hover);
-  box-shadow: 0 6px 20px rgba(82, 67, 224, 0.4);
 }
 
 /* Toolbar */
 .toolbar {
   background: #FFFFFF;
-  border: 1px solid #E2E8F0;
+  border: 1px solid var(--border-color);
   border-radius: 16px;
   padding: 12px 18px;
   display: flex;
@@ -451,7 +443,7 @@ function getLabelColor(task: Task): string {
 }
 
 .search-icon {
-  color: #94A3B8;
+  color: var(--text-muted);
   flex-shrink: 0;
 }
 
@@ -460,13 +452,13 @@ function getLabelColor(task: Task): string {
   outline: none;
   width: 100%;
   font-size: 0.9rem;
-  color: #1E293B;
+  color: var(--text-primary);
   font-family: inherit;
   background: transparent;
 }
 
 .search-input::placeholder {
-  color: #94A3B8;
+  color: var(--text-muted);
 }
 
 .filter-actions {
@@ -481,11 +473,11 @@ function getLabelColor(task: Task): string {
 
 .filter-select {
   padding: 8px 14px;
-  background: #F8FAFC;
-  border: 1px solid #E2E8F0;
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   font-size: 0.85rem;
-  color: #475569;
+  color: var(--text-secondary);
   font-family: inherit;
   outline: none;
   cursor: pointer;
@@ -514,7 +506,7 @@ function getLabelColor(task: Task): string {
   display: inline-flex;
   align-items: center;
   background: #FFFFFF;
-  border: 1px solid #E2E8F0;
+  border: 1px solid var(--border-color);
   border-radius: 12px;
   padding: 3px;
   gap: 4px;
@@ -527,38 +519,38 @@ function getLabelColor(task: Task): string {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #64748B;
+  color: var(--text-secondary);
   transition: all 0.15s;
 }
 
 .nav-arrow-btn:hover {
-  background: #F1F5F9;
-  color: #1E293B;
+  background: var(--bg-main);
+  color: var(--text-primary);
 }
 
 .today-btn {
   padding: 6px 14px;
   font-size: 0.85rem;
   font-weight: 600;
-  color: #1E293B;
+  color: var(--text-primary);
   border-radius: 8px;
   transition: background 0.15s;
 }
 
 .today-btn:hover {
-  background: #F8FAFC;
+  background: var(--bg-main);
 }
 
 .range-label {
   font-size: 1.05rem;
   font-weight: 700;
-  color: #1E293B;
+  color: var(--text-primary);
 }
 
 /* Kalender-Card */
 .calendar-card {
   background: #FFFFFF;
-  border: 1px solid #E2E8F0;
+  border: 1px solid var(--border-color);
   border-radius: 18px;
   overflow: hidden;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
@@ -567,7 +559,7 @@ function getLabelColor(task: Task): string {
 .calendar-head {
   display: grid;
   grid-template-columns: 75px repeat(7, minmax(0, 1fr));
-  border-bottom: 1px solid #E2E8F0;
+  border-bottom: 1px solid var(--border-color);
   background: #FFFFFF;
 }
 
@@ -575,9 +567,9 @@ function getLabelColor(task: Task): string {
   padding: 16px 12px;
   font-size: 0.8rem;
   font-weight: 600;
-  color: #94A3B8;
+  color: var(--text-muted);
   text-align: center;
-  border-right: 1px solid #E2E8F0;
+  border-right: 1px solid var(--border-color);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -590,7 +582,7 @@ function getLabelColor(task: Task): string {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  border-right: 1px solid #E2E8F0;
+  border-right: 1px solid var(--border-color);
   transition: background 0.15s;
 }
 
@@ -610,12 +602,12 @@ function getLabelColor(task: Task): string {
 .day-name {
   font-size: 0.95rem;
   font-weight: 700;
-  color: #1E293B;
+  color: var(--text-primary);
 }
 
 .day-date {
   font-size: 0.78rem;
-  color: #94A3B8;
+  color: var(--text-muted);
 }
 
 /* Calendar Body */
@@ -628,7 +620,7 @@ function getLabelColor(task: Task): string {
   display: grid;
   grid-template-columns: 75px repeat(7, minmax(0, 1fr));
   min-height: 84px;
-  border-bottom: 1px solid #F1F5F9;
+  border-bottom: 1px solid var(--bg-main);
 }
 
 .calendar-row:last-child {
@@ -639,14 +631,14 @@ function getLabelColor(task: Task): string {
   padding: 12px 8px;
   font-size: 0.78rem;
   font-weight: 600;
-  color: #94A3B8;
-  border-right: 1px solid #E2E8F0;
+  color: var(--text-muted);
+  border-right: 1px solid var(--border-color);
   text-align: center;
   background: #FAFBFD;
 }
 
 .slot-cell {
-  border-right: 1px solid #F1F5F9;
+  border-right: 1px solid var(--bg-main);
   padding: 6px;
   min-width: 0;
   display: flex;
@@ -673,9 +665,9 @@ function getLabelColor(task: Task): string {
   border-left-width: 4px;
   border-left-style: solid;
   background: #FFFFFF;
-  border-top: 1px solid #E2E8F0;
-  border-right: 1px solid #E2E8F0;
-  border-bottom: 1px solid #E2E8F0;
+  border-top: 1px solid var(--border-color);
+  border-right: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
 }
 
@@ -686,12 +678,12 @@ function getLabelColor(task: Task): string {
 
 .timeline-card.is-completed {
   opacity: 0.65;
-  background: #F8FAFC;
+  background: var(--bg-main);
 }
 
 .timeline-card.is-completed .card-title {
   text-decoration: line-through;
-  color: #64748B;
+  color: var(--text-secondary);
 }
 
 /* Pflichtenheft F015: Rote Fälligkeitsdarstellung bei Überfälligkeit */
@@ -742,7 +734,7 @@ function getLabelColor(task: Task): string {
 .card-title {
   font-size: 0.82rem;
   font-weight: 600;
-  color: #1E293B;
+  color: var(--text-primary);
   line-height: 1.3;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -761,7 +753,7 @@ function getLabelColor(task: Task): string {
   align-items: center;
   justify-content: space-between;
   font-size: 0.72rem;
-  color: #64748B;
+  color: var(--text-secondary);
   margin-top: 4px;
 }
 
@@ -773,11 +765,20 @@ function getLabelColor(task: Task): string {
 }
 
 .assignee-badge {
-  background: #F1F5F9;
-  color: #475569;
+  background: var(--bg-main);
+  color: var(--text-secondary);
   padding: 2px 5px;
   border-radius: 6px;
   font-size: 0.68rem;
   font-weight: 700;
+}
+.calendar-card { overflow-x: auto; box-shadow: none; }
+.calendar-head, .calendar-row { min-width: 760px; }
+.slot-cell.today-col, .day-header.is-today { background: var(--primary-light); }
+.timeline-card, .timeline-card:hover { box-shadow: none; }
+.toolbar { box-shadow: none; }
+@media (max-width: 680px) {
+  .page-header, .toolbar, .nav-left { flex-wrap: wrap; }
+  .search-box { flex-basis: 100%; min-width: 0; }
 }
 </style>

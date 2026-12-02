@@ -136,7 +136,7 @@ input {
   width: 100%;
   min-height: 2.75rem;
   padding: .7rem .8rem;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-color);
   border-radius: var(--border-radius-sm);
   background: var(--bg-card);
   color: var(--text-primary);

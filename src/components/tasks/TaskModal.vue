@@ -594,7 +594,7 @@ async function handleSubmit() {
         </div>
 
         <!-- Fälligkeits-Vorschau Banner gemäss Pflichtenheft-Kriterium -->
-        <div v-if="calculatedDueDateFormatted" class="calculated-preview-box">
+        <div v-if="scheduleType !== 'date' && calculatedDueDateFormatted" class="calculated-preview-box">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
             <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
             <line x1="16" y1="2" x2="16" y2="6"></line>
@@ -764,7 +764,7 @@ async function handleSubmit() {
 
 .modal-header {
   padding: 20px 24px;
-  border-bottom: 1px solid #F1F5F9;
+  border-bottom: 1px solid var(--bg-main);
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -773,7 +773,7 @@ async function handleSubmit() {
 .modal-title {
   font-size: 1.25rem;
   font-weight: 700;
-  color: #202b25;
+  color: var(--text-primary);
   margin: 0;
 }
 
@@ -792,8 +792,8 @@ async function handleSubmit() {
 }
 
 .close-btn:hover {
-  background-color: #F1F5F9;
-  color: #475569;
+  background-color: var(--bg-main);
+  color: var(--text-secondary);
 }
 
 .modal-body {
@@ -828,7 +828,7 @@ async function handleSubmit() {
 .form-label-mini {
   font-size: 0.75rem;
   font-weight: 600;
-  color: #53635a;
+  color: var(--text-secondary);
   margin-bottom: 2px;
 }
 
@@ -839,8 +839,8 @@ async function handleSubmit() {
 }
 
 .schedule-details-box {
-  background: #F8FAFC;
-  border: 1px solid #d9e2dc;
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
   border-radius: 12px;
   padding: 12px 14px;
   display: flex;
@@ -862,11 +862,11 @@ async function handleSubmit() {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: #EEF2FF;
-  border: 1px solid #C7D2FE;
+  background: var(--primary-light);
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   padding: 8px 12px;
-  color: #3730A3;
+  color: var(--primary-hover);
   font-size: 0.85rem;
 }
 
@@ -882,7 +882,7 @@ async function handleSubmit() {
 }
 
 .recurrence-box {
-  background: #F8FAFC;
+  background: var(--bg-main);
   border: 1px dashed #CBD5E1;
   border-radius: 12px;
   padding: 10px 14px;
@@ -892,7 +892,7 @@ async function handleSubmit() {
   display: block;
   font-size: 0.8rem;
   font-weight: 600;
-  color: #53635a;
+  color: var(--text-secondary);
   margin-bottom: 8px;
 }
 
@@ -908,7 +908,7 @@ async function handleSubmit() {
   border-radius: 8px;
   border: 1px solid #CBD5E1;
   background: #fff;
-  color: #475569;
+  color: var(--text-secondary);
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
@@ -927,11 +927,10 @@ async function handleSubmit() {
   background: var(--primary);
   border-color: var(--primary);
   color: #fff;
-  box-shadow: 0 2px 8px rgba(36, 94, 72, 0.25);
 }
 
 .custom-reminder-box {
-  background: #F8FAFC;
+  background: var(--bg-main);
   border: 1px dashed #CBD5E1;
   border-radius: 12px;
   padding: 10px 14px;
@@ -953,7 +952,7 @@ async function handleSubmit() {
 
 .custom-suffix {
   font-size: 0.85rem;
-  color: #53635a;
+  color: var(--text-secondary);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -962,11 +961,11 @@ async function handleSubmit() {
 .form-textarea,
 .form-select {
   width: 100%;
-  border: 1px solid #d9e2dc;
+  border: 1px solid var(--border-color);
   border-radius: 12px;
   padding: 10px 14px;
   font-size: 0.9rem;
-  color: #202b25;
+  color: var(--text-primary);
   background: #fff;
   font-family: inherit;
   outline: none;
@@ -977,7 +976,6 @@ async function handleSubmit() {
 .form-textarea:focus,
 .form-select:focus {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(36, 94, 72, 0.12);
 }
 
 
@@ -996,7 +994,7 @@ async function handleSubmit() {
   gap: 12px;
   margin-top: 12px;
   padding-top: 16px;
-  border-top: 1px solid #F1F5F9;
+  border-top: 1px solid var(--bg-main);
 }
 
 .btn-secondary {
@@ -1004,15 +1002,15 @@ async function handleSubmit() {
   border-radius: 12px;
   font-size: 0.9rem;
   font-weight: 600;
-  color: #53635a;
-  background: #F8FAFC;
-  border: 1px solid #d9e2dc;
+  color: var(--text-secondary);
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
   transition: all 0.2s;
 }
 
 .btn-secondary:hover {
-  background: #F1F5F9;
-  color: #202b25;
+  background: var(--bg-main);
+  color: var(--text-primary);
 }
 
 .btn-primary {
@@ -1023,11 +1021,14 @@ async function handleSubmit() {
   color: #fff;
   background: var(--primary);
   transition: all 0.2s;
-  box-shadow: 0 4px 14px rgba(36, 94, 72, 0.3);
 }
 
 .btn-primary:hover {
   background: var(--primary-hover);
-  box-shadow: 0 6px 20px rgba(36, 94, 72, 0.4);
+}
+@media (max-width: 520px) {
+  .form-row { flex-wrap: wrap; }
+  .form-row > .form-group { min-width: min(100%, 132px); }
+  .modal-header, .modal-body { padding-inline: 16px; }
 }
 </style>

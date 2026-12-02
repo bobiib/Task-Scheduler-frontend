@@ -153,17 +153,15 @@ onMounted(() => {
       </div>
     </div>
 
-    <div class="section-title-row">
-      <h2 class="section-title">Aktuelle Tasks</h2>
-    </div>
-
     <div v-if="taskStore.loading" class="loading-state">
       <div class="spinner"></div>
       <span>Tasks werden geladen...</span>
     </div>
 
     <div v-else-if="filteredTasks.length === 0" class="empty-state">
-      <p>Keine Tasks gefunden.</p>
+      <p>{{ hasActiveFilters ? 'Keine Tasks für diese Auswahl.' : 'Noch keine Tasks.' }}</p>
+      <button v-if="hasActiveFilters" class="empty-action" type="button" @click="resetFilters">Filter zurücksetzen</button>
+      <button v-else class="empty-action" type="button" @click="isModalOpen = true">Ersten Task erstellen</button>
     </div>
 
     <div v-else class="tasks-grid" :class="{ 'tasks-list': currentView === 'list' }">
@@ -268,7 +266,7 @@ onMounted(() => {
 .filter-bar {
   flex-wrap: wrap;
   background: #FFFFFF;
-  border: 1px solid #E2E8F0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 10px 12px;
   display: flex;
@@ -314,16 +312,16 @@ onMounted(() => {
   align-items: center;
   gap: 6px;
   padding: 7px 12px;
-  background: #F8FAFC;
-  border: 1px solid #E2E8F0;
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   font-size: 0.82rem;
   font-weight: 500;
-  color: #475569;
+  color: var(--text-secondary);
 }
 
 .reset-filters:hover {
-  background: #F1F5F9;
+  background: var(--bg-main);
   border-color: #CBD5E1;
 }
 
@@ -334,7 +332,7 @@ onMounted(() => {
 
 .view-switch {
   display: flex;
-  background: #F1F5F9;
+  background: var(--bg-main);
   padding: 3px;
   border-radius: 10px;
   gap: 2px;
@@ -346,7 +344,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #64748B;
+  color: var(--text-secondary);
 }
 
 .switch-btn.active {
@@ -354,21 +352,10 @@ onMounted(() => {
   color: var(--primary);
 }
 
-.section-title-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.section-title {
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: var(--text-primary);
-}
 
 .tasks-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(240px, (100% - 32px) / 3)), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(240px, (100% - 32px) / 3)), 1fr));
   gap: 16px;
 }
 
@@ -383,7 +370,7 @@ onMounted(() => {
   border-radius: 16px;
   padding: 48px;
   text-align: center;
-  color: #64748B;
+  color: var(--text-secondary);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -393,7 +380,7 @@ onMounted(() => {
 .spinner {
   width: 28px;
   height: 28px;
-  border: 3px solid #E2E8F0;
+  border: 3px solid var(--border-color);
   border-top-color: var(--primary);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
@@ -404,4 +391,5 @@ onMounted(() => {
     transform: rotate(360deg);
   }
 }
+.empty-action { color: var(--primary); font-weight: 600; text-decoration: underline; }
 </style>

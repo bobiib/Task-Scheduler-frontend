@@ -83,39 +83,32 @@ async function handleAddMember(teamId: number) {
     <div class="page-header">
       <div>
         <h1 class="page-title">Team & Gruppen</h1>
-        <p class="page-subtitle">Verwalte Personen, Teams und Gruppenadministrator-Rollen für die Task-Zuweisung.</p>
       </div>
       <button type="button" class="primary-button" @click="openCreateModal">
-        ＋ Neues Team
+        Neues Team
       </button>
     </div>
 
     <div class="team-summary-bar">
-      <div class="summary-badges">
-        <span class="summary-badge">
-          <strong>{{ teamStore.teams.length }}</strong> Teams
-        </span>
-        <span class="summary-badge">
-          <strong>{{ teamStore.users.length }}</strong> Personen
-        </span>
-      </div>
 
       <div class="tab-controls">
         <button
           type="button"
           class="tab-button"
+          :aria-pressed="activeTab === 'teams'"
           :class="{ active: activeTab === 'teams' }"
           @click="activeTab = 'teams'"
         >
-          Teams & Gruppen ({{ teamStore.teams.length }})
+          Teams ({{ teamStore.teams.length }})
         </button>
         <button
           type="button"
           class="tab-button"
+          :aria-pressed="activeTab === 'persons'"
           :class="{ active: activeTab === 'persons' }"
           @click="activeTab = 'persons'"
         >
-          Alle Personen ({{ teamStore.users.length }})
+          Personen ({{ teamStore.users.length }})
         </button>
       </div>
     </div>
@@ -128,7 +121,8 @@ async function handleAddMember(teamId: number) {
         </svg>
         <input
           v-model="searchQuery"
-          type="text"
+          type="search"
+          aria-label="Teams oder Personen suchen"
           :placeholder="activeTab === 'teams' ? 'Teams oder Mitglieder suchen ...' : 'Personen suchen ...'"
           class="search-input"
         />
@@ -187,7 +181,7 @@ async function handleAddMember(teamId: number) {
                       class="role-badge"
                       :class="member.role === 'admin' ? 'role-admin' : 'role-member'"
                     >
-                      {{ member.role === 'admin' ? '👑 Gruppenadmin' : 'Mitglied' }}
+                      {{ member.role === 'admin' ? 'Gruppenadmin' : 'Mitglied' }}
                     </span>
                   </div>
                   <span class="member-email">{{ member.email }}</span>
@@ -287,10 +281,10 @@ async function handleAddMember(teamId: number) {
                   {{ team.name }}
                   <span
                     v-if="team.members.find(m => m.userId === user.id)?.role === 'admin'"
-                    class="tag-admin-crown"
+                    class="tag-admin-role"
                     title="Gruppenadministrator"
                   >
-                    👑
+                    Admin
                   </span>
                 </span>
               </div>
@@ -315,9 +309,6 @@ async function handleAddMember(teamId: number) {
         </div>
 
         <div class="modal-body">
-          <p class="modal-desc">
-            Erstelle eine neue Gruppe für gemeinsame Tasks. Gemäss Pflichtenheft (F013) wird der Ersteller automatisch erster Gruppenadministrator.
-          </p>
 
           <div class="form-group">
             <label class="form-label" for="team-name-input">Team-Name *</label>
@@ -381,20 +372,15 @@ async function handleAddMember(teamId: number) {
 }
 
 .page-title {
-  font-size: 1.85rem;
+  font-size: clamp(1.7rem, 4vw, 2.25rem);
   font-weight: 700;
-  color: #1E293B;
+  color: var(--text-primary);
   letter-spacing: -0.02em;
 }
 
-.page-subtitle {
-  color: #64748B;
-  font-size: 0.92rem;
-  margin-top: 4px;
-}
 
 .primary-button {
-  background: #5243E0;
+  background: var(--primary);
   color: #FFFFFF;
   border: none;
   border-radius: 10px;
@@ -406,18 +392,17 @@ async function handleAddMember(teamId: number) {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  box-shadow: 0 4px 12px rgba(82, 67, 224, 0.2);
   transition: all 0.15s ease;
 }
 
 .primary-button:hover {
-  background: #4333D0;
+  background: var(--primary-hover);
   transform: translateY(-1px);
 }
 
 .secondary-button {
   background: #FFFFFF;
-  border: 1px solid #E2E8F0;
+  border: 1px solid var(--border-color);
   color: #334155;
   border-radius: 10px;
   height: 38px;
@@ -429,7 +414,7 @@ async function handleAddMember(teamId: number) {
 }
 
 .secondary-button:hover:not(:disabled) {
-  background: #F8FAFC;
+  background: var(--bg-main);
   border-color: #CBD5E1;
 }
 
@@ -447,29 +432,10 @@ async function handleAddMember(teamId: number) {
   gap: 12px;
 }
 
-.summary-badges {
-  display: flex;
-  gap: 10px;
-}
-
-.summary-badge {
-  background: #FFFFFF;
-  border: 1px solid #E2E8F0;
-  border-radius: 20px;
-  padding: 6px 14px;
-  font-size: 0.85rem;
-  color: #64748B;
-  font-weight: 500;
-}
-
-.summary-badge strong {
-  color: #1E293B;
-  font-weight: 700;
-}
 
 .tab-controls {
   display: flex;
-  background: #F1F5F9;
+  background: var(--bg-main);
   padding: 4px;
   border-radius: 12px;
   gap: 4px;
@@ -482,14 +448,14 @@ async function handleAddMember(teamId: number) {
   border-radius: 8px;
   font-size: 0.85rem;
   font-weight: 600;
-  color: #64748B;
+  color: var(--text-secondary);
   cursor: pointer;
   transition: all 0.15s;
 }
 
 .tab-button.active {
   background: #FFFFFF;
-  color: #5243E0;
+  color: var(--primary);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
@@ -499,7 +465,7 @@ async function handleAddMember(teamId: number) {
 
 .search-input-wrapper {
   background: #FFFFFF;
-  border: 1px solid #E2E8F0;
+  border: 1px solid var(--border-color);
   border-radius: 12px;
   padding: 0 16px;
   height: 44px;
@@ -514,22 +480,22 @@ async function handleAddMember(teamId: number) {
   outline: none;
   width: 100%;
   font-size: 0.88rem;
-  color: #1E293B;
+  color: var(--text-primary);
 }
 
 .search-input::placeholder {
-  color: #94A3B8;
+  color: var(--text-muted);
 }
 
 .teams-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
   gap: 20px;
 }
 
 .team-card {
   background: #FFFFFF;
-  border: 1px solid #E2E8F0;
+  border: 1px solid var(--border-color);
   border-radius: 16px;
   display: flex;
   flex-direction: column;
@@ -539,7 +505,7 @@ async function handleAddMember(teamId: number) {
 
 .team-card-header {
   padding: 20px;
-  border-bottom: 1px solid #F1F5F9;
+  border-bottom: 1px solid var(--bg-main);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -567,13 +533,13 @@ async function handleAddMember(teamId: number) {
 .team-name {
   font-size: 1.05rem;
   font-weight: 700;
-  color: #1E293B;
+  color: var(--text-primary);
   margin: 0;
 }
 
 .team-meta {
   font-size: 0.78rem;
-  color: #64748B;
+  color: var(--text-secondary);
   display: block;
   margin-top: 2px;
 }
@@ -581,7 +547,7 @@ async function handleAddMember(teamId: number) {
 .danger-icon-button {
   background: transparent;
   border: none;
-  color: #94A3B8;
+  color: var(--text-muted);
   cursor: pointer;
   padding: 6px;
   border-radius: 8px;
@@ -610,8 +576,8 @@ async function handleAddMember(teamId: number) {
   justify-content: space-between;
   padding: 10px 12px;
   border-radius: 10px;
-  background: #F8FAFC;
-  border: 1px solid #F1F5F9;
+  background: var(--bg-main);
+  border: 1px solid var(--bg-main);
   gap: 12px;
 }
 
@@ -652,7 +618,7 @@ async function handleAddMember(teamId: number) {
 .member-name {
   font-size: 0.85rem;
   font-weight: 600;
-  color: #1E293B;
+  color: var(--text-primary);
 }
 
 .role-badge {
@@ -668,13 +634,13 @@ async function handleAddMember(teamId: number) {
 }
 
 .role-member {
-  background: #E2E8F0;
-  color: #475569;
+  background: var(--border-color);
+  color: var(--text-secondary);
 }
 
 .member-email {
   font-size: 0.75rem;
-  color: #94A3B8;
+  color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -688,9 +654,9 @@ async function handleAddMember(teamId: number) {
 }
 
 .action-text-btn {
-  border: 1px solid #E2E8F0;
+  border: 1px solid var(--border-color);
   background: #FFFFFF;
-  color: #475569;
+  color: var(--text-secondary);
   border-radius: 6px;
   padding: 4px 8px;
   font-size: 0.72rem;
@@ -700,8 +666,8 @@ async function handleAddMember(teamId: number) {
 }
 
 .action-text-btn:hover:not(:disabled) {
-  background: #F1F5F9;
-  color: #1E293B;
+  background: var(--bg-main);
+  color: var(--text-primary);
 }
 
 .action-text-btn:disabled {
@@ -715,7 +681,7 @@ async function handleAddMember(teamId: number) {
   border-radius: 6px;
   border: none;
   background: transparent;
-  color: #94A3B8;
+  color: var(--text-muted);
   cursor: pointer;
   font-size: 0.75rem;
   display: flex;
@@ -736,7 +702,7 @@ async function handleAddMember(teamId: number) {
 
 .add-member-bar {
   padding: 14px 20px;
-  border-top: 1px solid #F1F5F9;
+  border-top: 1px solid var(--bg-main);
   background: #FFFFFF;
 }
 
@@ -748,17 +714,17 @@ async function handleAddMember(teamId: number) {
 .member-select {
   flex: 1;
   height: 38px;
-  border: 1px solid #E2E8F0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 0 10px;
   font-size: 0.8rem;
   color: #334155;
-  background: #F8FAFC;
+  background: var(--bg-main);
   outline: none;
 }
 
 .member-select:focus {
-  border-color: #5243E0;
+  border-color: var(--primary);
 }
 
 .add-btn {
@@ -768,15 +734,15 @@ async function handleAddMember(teamId: number) {
 .empty-state {
   padding: 40px;
   text-align: center;
-  color: #94A3B8;
+  color: var(--text-muted);
   background: #FFFFFF;
   border-radius: 16px;
-  border: 1px solid #E2E8F0;
+  border: 1px solid var(--border-color);
 }
 
 .persons-table-card {
   background: #FFFFFF;
-  border: 1px solid #E2E8F0;
+  border: 1px solid var(--border-color);
   border-radius: 16px;
   overflow: hidden;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
@@ -786,11 +752,11 @@ async function handleAddMember(teamId: number) {
   display: grid;
   grid-template-columns: 2fr 2fr 3fr 1fr;
   padding: 14px 20px;
-  background: #F8FAFC;
-  border-bottom: 1px solid #E2E8F0;
+  background: var(--bg-main);
+  border-bottom: 1px solid var(--border-color);
   font-size: 0.75rem;
   font-weight: 700;
-  color: #64748B;
+  color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -805,7 +771,7 @@ async function handleAddMember(teamId: number) {
   grid-template-columns: 2fr 2fr 3fr 1fr;
   padding: 16px 20px;
   align-items: center;
-  border-bottom: 1px solid #F1F5F9;
+  border-bottom: 1px solid var(--bg-main);
   transition: background-color 0.15s;
 }
 
@@ -814,7 +780,7 @@ async function handleAddMember(teamId: number) {
 }
 
 .persons-table-row:hover {
-  background-color: #F8FAFC;
+  background-color: var(--bg-main);
 }
 
 .person-cell-main {
@@ -826,12 +792,12 @@ async function handleAddMember(teamId: number) {
 .person-name {
   font-size: 0.9rem;
   font-weight: 600;
-  color: #1E293B;
+  color: var(--text-primary);
 }
 
 .person-email {
   font-size: 0.85rem;
-  color: #64748B;
+  color: var(--text-secondary);
 }
 
 .person-teams {
@@ -841,7 +807,7 @@ async function handleAddMember(teamId: number) {
 
 .no-teams {
   font-size: 0.8rem;
-  color: #94A3B8;
+  color: var(--text-muted);
   font-style: italic;
 }
 
@@ -863,7 +829,7 @@ async function handleAddMember(teamId: number) {
   gap: 4px;
 }
 
-.tag-admin-crown {
+.tag-admin-role {
   font-size: 0.7rem;
 }
 
@@ -890,7 +856,6 @@ async function handleAddMember(teamId: number) {
   position: fixed;
   inset: 0;
   background: rgba(15, 23, 42, 0.45);
-  backdrop-filter: blur(2px);
   z-index: 200;
   display: flex;
   align-items: center;
@@ -920,7 +885,7 @@ async function handleAddMember(teamId: number) {
 
 .modal-header {
   padding: 20px 24px;
-  border-bottom: 1px solid #E2E8F0;
+  border-bottom: 1px solid var(--border-color);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -929,7 +894,7 @@ async function handleAddMember(teamId: number) {
 .modal-title {
   font-size: 1.15rem;
   font-weight: 700;
-  color: #1E293B;
+  color: var(--text-primary);
   margin: 0;
 }
 
@@ -937,15 +902,15 @@ async function handleAddMember(teamId: number) {
   background: transparent;
   border: none;
   font-size: 1rem;
-  color: #94A3B8;
+  color: var(--text-muted);
   cursor: pointer;
   padding: 4px 8px;
   border-radius: 6px;
 }
 
 .close-btn:hover {
-  background: #F1F5F9;
-  color: #1E293B;
+  background: var(--bg-main);
+  color: var(--text-primary);
 }
 
 .modal-body {
@@ -956,7 +921,7 @@ async function handleAddMember(teamId: number) {
 }
 
 .modal-desc {
-  color: #64748B;
+  color: var(--text-secondary);
   font-size: 0.84rem;
   line-height: 1.5;
   margin: 0;
@@ -971,7 +936,7 @@ async function handleAddMember(teamId: number) {
 .form-label {
   font-size: 0.8rem;
   font-weight: 600;
-  color: #475569;
+  color: var(--text-secondary);
 }
 
 .form-input {
@@ -980,13 +945,13 @@ async function handleAddMember(teamId: number) {
   border-radius: 10px;
   padding: 0 14px;
   font-size: 0.88rem;
-  color: #1E293B;
+  color: var(--text-primary);
   outline: none;
   transition: border-color 0.15s;
 }
 
 .form-input:focus {
-  border-color: #5243E0;
+  border-color: var(--primary);
 }
 
 .form-error {
@@ -997,10 +962,22 @@ async function handleAddMember(teamId: number) {
 
 .modal-footer {
   padding: 16px 24px;
-  border-top: 1px solid #E2E8F0;
-  background: #F8FAFC;
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-main);
   display: flex;
   justify-content: flex-end;
   gap: 10px;
+}
+.team-summary-bar { border-bottom: 1px solid var(--border-color); }
+.tab-controls { background: transparent; border: 0; padding: 0; gap: 12px; flex-wrap: wrap; }
+.tab-button { border-radius: 0; border-bottom: 2px solid transparent; }
+.tab-button.active { background: transparent; color: var(--primary); border-color: var(--primary); box-shadow: none; }
+.team-card, .persons-table-card { box-shadow: none; }
+.persons-table-head { text-transform: none; letter-spacing: normal; }
+@media (max-width: 680px) {
+  .team-card, .person-cell-main, .team-info-left { min-width: 0; }
+  .team-name, .person-email, .member-email { overflow-wrap: anywhere; }
+  .member-row, .add-member-form { flex-wrap: wrap; }
+  .add-member-form > * { min-width: 0; max-width: 100%; }
 }
 </style>

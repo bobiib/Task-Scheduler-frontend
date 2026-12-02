@@ -213,7 +213,7 @@ const navItems = [
   .nav-section { grid-column: 1 / -1; grid-row: 2; }
   .account { grid-column: 2; grid-row: 1; margin: 0; max-width: 155px; }
   .account-panel { inset: calc(100% + 6px) 0 auto auto; width: 175px; }
-  .nav-list { display: flex; overflow-x: auto; padding: 3px; }
+  .nav-list { display: flex; flex-wrap: wrap; padding: 3px; }
   .nav-item { min-height: 36px; gap: 5px; }
 }
 </style>

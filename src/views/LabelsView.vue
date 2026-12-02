@@ -17,7 +17,6 @@ onMounted(() => {
     <div class="labels-header">
       <div>
         <h1 class="page-title">Labels</h1>
-        <p class="page-subtitle">Erstelle, verwalte und lösche Labels für deine Tasks.</p>
       </div>
 
       <button type="button" class="btn-primary" @click="isModalOpen = true">
@@ -31,7 +30,9 @@ onMounted(() => {
 
     <p v-if="labelStore.error" class="error-message">{{ labelStore.error }}</p>
 
-    <div class="labels-grid">
+    <p v-else-if="labelStore.loading" role="status">Labels werden geladen …</p>
+    <p v-else-if="labelStore.labels.length === 0" class="empty-state">Noch keine Labels.</p>
+    <ul v-if="labelStore.labels.length" class="labels-list">
       <LabelCard
         v-for="label in labelStore.labels"
         :key="label.id"
@@ -39,7 +40,7 @@ onMounted(() => {
         :task-count="label.taskCount"
         @delete="labelStore.deleteLabel"
       />
-    </div>
+    </ul>
 
     <LabelModal
       :is-open="isModalOpen"
@@ -63,17 +64,12 @@ onMounted(() => {
 }
 
 .page-title {
-  font-size: 1.85rem;
+  font-size: clamp(1.7rem, 4vw, 2.25rem);
   font-weight: 700;
-  color: #1E293B;
+  color: var(--text-primary);
   letter-spacing: -0.02em;
 }
 
-.page-subtitle {
-  color: #64748B;
-  margin-top: 4px;
-  font-size: 0.95rem;
-}
 
 .btn-primary {
   display: inline-flex;
@@ -86,12 +82,10 @@ onMounted(() => {
   padding: 10px 20px;
   border-radius: 12px;
   transition: all 0.2s;
-  box-shadow: 0 4px 14px rgba(82, 67, 224, 0.3);
 }
 
 .btn-primary:hover {
   background-color: var(--primary-hover);
-  box-shadow: 0 6px 20px rgba(82, 67, 224, 0.4);
 }
 
 .error-message {
@@ -99,9 +93,12 @@ onMounted(() => {
   font-size: 0.9rem;
 }
 
-.labels-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 24px;
+.labels-list {
+  list-style: none;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-card);
 }
+.labels-list > li + li { border-top: 1px solid var(--border-color); }
+.empty-state { color: var(--text-secondary); }
 </style>

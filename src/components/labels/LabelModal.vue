@@ -41,7 +41,6 @@ function handleSubmit() {
       <div class="modal-header">
         <div>
           <h2 class="modal-title">Neues Label</h2>
-          <p class="modal-subtitle">Erstelle ein neues Label für deine Tasks.</p>
         </div>
         <button type="button" class="close-btn" @click="handleClose">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5">
@@ -98,7 +97,6 @@ function handleSubmit() {
   position: fixed;
   inset: 0;
   background-color: rgba(15, 23, 42, 0.5);
-  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -126,31 +124,26 @@ function handleSubmit() {
 .modal-title {
   font-size: 1.35rem;
   font-weight: 700;
-  color: #1E293B;
+  color: var(--text-primary);
 }
 
-.modal-subtitle {
-  font-size: 0.85rem;
-  color: #64748B;
-  margin-top: 4px;
-}
 
 .close-btn {
-  background: #F8FAFC;
-  border: 1px solid #E2E8F0;
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   width: 32px;
   height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #64748B;
+  color: var(--text-secondary);
   transition: all 0.15s;
 }
 
 .close-btn:hover {
-  background: #F1F5F9;
-  color: #1E293B;
+  background: var(--bg-main);
+  color: var(--text-primary);
 }
 
 .modal-body {
@@ -169,16 +162,16 @@ function handleSubmit() {
 .form-label {
   font-size: 0.82rem;
   font-weight: 600;
-  color: #475569;
+  color: var(--text-secondary);
 }
 
 .form-input {
   width: 100%;
-  border: 1px solid #E2E8F0;
+  border: 1px solid var(--border-color);
   border-radius: 12px;
   padding: 10px 14px;
   font-size: 0.9rem;
-  color: #1E293B;
+  color: var(--text-primary);
   background: #FFFFFF;
   font-family: inherit;
   outline: none;
@@ -187,7 +180,6 @@ function handleSubmit() {
 
 .form-input:focus {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(82, 67, 224, 0.12);
 }
 
 .colors-row {
@@ -207,7 +199,7 @@ function handleSubmit() {
 }
 
 .color-pill.selected {
-  border-color: #1E293B;
+  border-color: var(--text-primary);
   transform: scale(1.05);
 }
 
@@ -218,7 +210,7 @@ function handleSubmit() {
   gap: 12px;
   margin-top: 8px;
   padding-top: 16px;
-  border-top: 1px solid #F1F5F9;
+  border-top: 1px solid var(--bg-main);
 }
 
 .btn-secondary {
@@ -226,15 +218,15 @@ function handleSubmit() {
   border-radius: 12px;
   font-size: 0.9rem;
   font-weight: 600;
-  color: #64748B;
-  background: #F8FAFC;
-  border: 1px solid #E2E8F0;
+  color: var(--text-secondary);
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
   transition: all 0.2s;
 }
 
 .btn-secondary:hover {
-  background: #F1F5F9;
-  color: #1E293B;
+  background: var(--bg-main);
+  color: var(--text-primary);
 }
 
 .btn-primary {
@@ -245,11 +237,9 @@ function handleSubmit() {
   color: #FFFFFF;
   background: var(--primary);
   transition: all 0.2s;
-  box-shadow: 0 4px 14px rgba(82, 67, 224, 0.3);
 }
 
 .btn-primary:hover {
   background: var(--primary-hover);
-  box-shadow: 0 6px 20px rgba(82, 67, 224, 0.4);
 }
 </style>
