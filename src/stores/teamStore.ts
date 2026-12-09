@@ -74,6 +74,11 @@ export const useTeamStore = defineStore('team', () => {
     return team.members.filter(m => m.role === 'admin').length
   }
 
+  function isTeamAdmin(team: Team, userId?: number | null): boolean {
+    if (!userId) return false
+    return team.members.some(m => m.userId === userId && m.role === 'admin')
+  }
+
   function canDemoteAdmin(teamId: number, userId: number): boolean {
     const team = getTeamById(teamId)
     if (!team) return false
@@ -187,6 +192,7 @@ export const useTeamStore = defineStore('team', () => {
     getTeamById,
     getUserById,
     getAdminCount,
+    isTeamAdmin,
     canDemoteAdmin,
     canRemoveMember,
     createTeam,

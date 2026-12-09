@@ -14,6 +14,12 @@ export class ApiError extends Error {
     }
 }
 
+let unauthorizedHandler: (() => void) | null = null
+
+export function setUnauthorizedHandler(handler: () => void) {
+    unauthorizedHandler = handler
+}
+
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
     const url = `${BASE_URL}${endpoint}`
     const token = sessionStorage.getItem('task-scheduler-token')
@@ -28,7 +34,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     const response = await fetch(url, { ...options, headers })
 
     if (!response.ok) {
-        let errorMessage = `HTTP Error ${response.status}`
+        let errorMessage = ''
         try {
             const errorJson: ApiErrorResponse = await response.json()
             if (errorJson.error?.message) {
@@ -39,7 +45,17 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
             }
         } catch {
         }
-        throw new ApiError(response.status, errorMessage)
+
+        if (response.status === 401 && !endpoint.startsWith('/auth/')) {
+            unauthorizedHandler?.()
+            if (!errorMessage) {
+                errorMessage = 'Sitzung abgelaufen. Bitte melde dich erneut an.'
+            }
+        } else if (response.status === 403 && !errorMessage) {
+            errorMessage = 'Keine Berechtigung für diese Aktion.'
+        }
+
+        throw new ApiError(response.status, errorMessage || `HTTP Error ${response.status}`)
     }
 
     if (response.status === 204) {

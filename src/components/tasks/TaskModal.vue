@@ -4,6 +4,7 @@ import type { CreateTaskPayload, Task, RecurrenceRule, ReminderUnit } from '../.
 import { useLabelStore } from '../../stores/labelStore'
 import { useTeamStore } from '../../stores/teamStore'
 import { useTaskStore } from '../../stores/taskStore'
+import { useAuthStore } from '../../stores/authStore'
 import { taskApi } from '../../api/taskApi'
 
 const props = defineProps<{
@@ -18,6 +19,7 @@ const emit = defineEmits<{
 const labelStore = useLabelStore()
 const teamStore = useTeamStore()
 const taskStore = useTaskStore()
+const authStore = useAuthStore()
 const errorMessage = ref('')
 
 const title = ref('')
@@ -447,7 +449,7 @@ async function handleSubmit() {
         ...schedule,
         description: description.value.trim() || undefined,
         scheduleDate: schedule.dueDate,
-        createdByUserId: teamStore.users[0]?.id ?? 0,
+        createdByUserId: authStore.user?.id ?? teamStore.users[0]?.id ?? 0,
         recurrence
       })
       taskId = created.id

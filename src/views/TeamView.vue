@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import type { Team } from '../types/team'
+import { useAuthStore } from '../stores/authStore'
 import { useTeamStore } from '../stores/teamStore'
 
+const authStore = useAuthStore()
 const teamStore = useTeamStore()
 
 const activeTab = ref<'teams' | 'persons'>('teams')
@@ -9,10 +12,13 @@ const searchQuery = ref('')
 
 const isCreateModalOpen = ref(false)
 const newTeamName = ref('')
-const newTeamCreatorId = ref<number>(0)
 const createError = ref('')
 
 const selectedUserToAdd = ref<Record<number, number | ''>>({})
+
+function isCurrentUserAdmin(team: Team): boolean {
+  return teamStore.isTeamAdmin(team, authStore.user?.id)
+}
 
 onMounted(() => {
   teamStore.fetchTeams()
@@ -44,7 +50,6 @@ const filteredUsers = computed(() => {
 
 function openCreateModal() {
   newTeamName.value = ''
-  newTeamCreatorId.value = teamStore.users[0]?.id ?? 0
   createError.value = ''
   isCreateModalOpen.value = true
 }
@@ -60,7 +65,8 @@ async function handleCreateTeam() {
     return
   }
 
-  const success = await teamStore.createTeam(newTeamName.value, newTeamCreatorId.value)
+  const creatorId = authStore.user?.id ?? teamStore.users[0]?.id ?? 0
+  const success = await teamStore.createTeam(newTeamName.value, creatorId)
   if (!success) {
     createError.value = teamStore.error || 'Ein Team mit diesem Namen existiert bereits.'
     return
@@ -160,6 +166,7 @@ async function handleAddMember(teamId: number) {
             </div>
 
             <button
+              v-if="isCurrentUserAdmin(team)"
               type="button"
               class="danger-icon-button"
               title="Team löschen"
@@ -194,7 +201,7 @@ async function handleAddMember(teamId: number) {
                 </div>
               </div>
 
-              <div class="member-actions">
+              <div v-if="isCurrentUserAdmin(team)" class="member-actions">
                 <button
                   type="button"
                   class="action-text-btn"
@@ -218,7 +225,7 @@ async function handleAddMember(teamId: number) {
             </div>
           </div>
 
-          <div class="add-member-bar">
+          <div v-if="isCurrentUserAdmin(team)" class="add-member-bar">
             <div class="add-member-form">
               <select
                 v-model="selectedUserToAdd[team.id]"
@@ -329,23 +336,6 @@ async function handleAddMember(teamId: number) {
               class="form-input"
               @keyup.enter="handleCreateTeam"
             />
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="team-creator-select">Erster Gruppenadministrator *</label>
-            <select
-              id="team-creator-select"
-              v-model="newTeamCreatorId"
-              class="form-input"
-            >
-              <option
-                v-for="user in teamStore.users"
-                :key="user.id"
-                :value="user.id"
-              >
-                {{ user.name }} ({{ user.email }})
-              </option>
-            </select>
           </div>
 
           <div v-if="createError" class="form-error">
