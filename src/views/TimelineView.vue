@@ -5,8 +5,14 @@ import { useTaskStore } from '../stores/taskStore'
 import { useLabelStore } from '../stores/labelStore'
 import { useTeamStore } from '../stores/teamStore'
 import { taskApi } from '../api/taskApi'
+import { isTaskOverdue } from '../composables/useTaskFilters'
 import TaskModal from '../components/tasks/TaskModal.vue'
 import TaskDetailDrawer from '../components/tasks/TaskDetailDrawer.vue'
+
+interface TimeSlot {
+  key: string
+  label: string
+}
 
 const taskStore = useTaskStore()
 const labelStore = useLabelStore()
@@ -30,6 +36,9 @@ const selectedLabel = ref('Alle')
 
 const currentDate = ref(new Date())
 const weekTasks = ref<Task[]>([])
+const isLoadingWeek = ref(false)
+const weekError = ref<string | null>(null)
+
 const selectedTask = computed(() =>
   weekTasks.value.find(task => task.instanceId === selectedInstanceId.value) ?? null
 )
@@ -39,9 +48,9 @@ function toIsoDate(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-const timeSlots = [
-  '08:00', '09:00', '10:00', '11:00', '12:00', 
-  '13:00', '14:00', '15:00', '16:00', '17:00', '18:00'
+const baseHours = [
+  '08', '09', '10', '11', '12',
+  '13', '14', '15', '16', '17', '18'
 ]
 
 // Montag der aktuellen Woche
@@ -70,9 +79,9 @@ const weekDays = computed(() => {
     d.setDate(monday.getDate() + i)
     const isoDate = toIsoDate(d)
 
-    const formatted = d.toLocaleDateString('de-CH', { 
-      day: '2-digit', 
-      month: 'short' 
+    const formatted = d.toLocaleDateString('de-CH', {
+      day: '2-digit',
+      month: 'short'
     })
 
     days.push({
@@ -84,6 +93,8 @@ const weekDays = computed(() => {
   }
   return days
 })
+
+const isCurrentWeek = computed(() => weekDays.value.some(day => day.isToday))
 
 const weekRangeText = computed(() => {
   const first = weekDays.value[0]?.formatted
@@ -98,10 +109,16 @@ async function loadWeek() {
   const from = weekDays.value[0]?.isoDate
   const to = weekDays.value[weekDays.value.length - 1]?.isoDate
   if (!from || !to) return
+
+  isLoadingWeek.value = true
+  weekError.value = null
   try {
     weekTasks.value = await taskApi.getTasks({ from, to })
-  } catch {
+  } catch (err: unknown) {
     weekTasks.value = []
+    weekError.value = err instanceof Error ? err.message : 'Wochendaten konnten nicht geladen werden.'
+  } finally {
+    isLoadingWeek.value = false
   }
 }
 
@@ -158,6 +175,16 @@ function deleteTask(id: number) {
 }
 
 // Filter
+const hasActiveFilters = computed(() =>
+  searchQuery.value.trim() !== '' || selectedUser.value !== 'Alle' || selectedLabel.value !== 'Alle'
+)
+
+function resetFilters() {
+  searchQuery.value = ''
+  selectedUser.value = 'Alle'
+  selectedLabel.value = 'Alle'
+}
+
 const filteredTasks = computed(() => {
   return weekTasks.value.filter(task => {
     if (searchQuery.value.trim()) {
@@ -180,47 +207,70 @@ const filteredTasks = computed(() => {
   })
 })
 
-// Tasks nach Tag und Uhrzeit zuordnen
-function getTasksForSlot(dayIsoDate: string, slotTime: string): Task[] {
-  const slotHour = slotTime.slice(0, 2)
-  const todayIso = toIsoDate(new Date())
-
-  return filteredTasks.value.filter(task => {
-    const isMatchingDay = task.dueDate === dayIsoDate || 
-      (dayIsoDate === todayIso && task.dueDate === 'Heute')
-
-    if (!isMatchingDay) return false
-
-    const taskHour = task.dueTime ? task.dueTime.slice(0, 2) : '12'
-    return taskHour === slotHour
-  })
+function getTaskSlotKey(task: Task): string {
+  const hour = task.dueTime ? task.dueTime.slice(0, 2) : '12'
+  if (hour < '08') return 'before'
+  if (hour > '18') return 'after'
+  return hour
 }
 
-// Überfällige Tasks prüfen
-function isTaskOverdue(task: Task): boolean {
-  if (task.completed) return false
-  const now = new Date()
-  const todayIso = toIsoDate(now)
+// Zusatzzeilen vor 08:00 / nach 18:00 nur anzeigen, wenn dort Tasks liegen
+const visibleSlots = computed<TimeSlot[]>(() => {
+  const hasEarly = filteredTasks.value.some(task => getTaskSlotKey(task) === 'before')
+  const hasLate = filteredTasks.value.some(task => getTaskSlotKey(task) === 'after')
 
-  if (task.dueDate === 'Heute') return false
-  if (task.dueDate < todayIso) return true
-  
-  if (task.dueDate === todayIso && task.dueTime) {
-    const currentHourMin = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
-    return task.dueTime < currentHourMin
+  const slots: TimeSlot[] = []
+  if (hasEarly) slots.push({ key: 'before', label: 'Vor 08:00' })
+  for (const hour of baseHours) {
+    slots.push({ key: hour, label: `${hour}:00` })
   }
-  return false
+  if (hasLate) slots.push({ key: 'after', label: 'Nach 18:00' })
+  return slots
+})
+
+function matchesDay(task: Task, dayIsoDate: string): boolean {
+  const todayIso = toIsoDate(new Date())
+  return task.dueDate === dayIsoDate || (dayIsoDate === todayIso && task.dueDate === 'Heute')
 }
+
+function getDayTaskCount(dayIsoDate: string): number {
+  return filteredTasks.value.filter(task => matchesDay(task, dayIsoDate)).length
+}
+
+// Tasks nach Tag und Uhrzeit zuordnen und innerhalb des Slots sortieren
+function getTasksForSlot(dayIsoDate: string, slotKey: string): Task[] {
+  return filteredTasks.value
+    .filter(task => matchesDay(task, dayIsoDate) && getTaskSlotKey(task) === slotKey)
+    .sort((a, b) => (a.dueTime || '12:00').localeCompare(b.dueTime || '12:00'))
+}
+
+const weekSummary = computed(() => {
+  const total = filteredTasks.value.length
+  const open = filteredTasks.value.filter(task => !task.completed).length
+  const overdue = filteredTasks.value.filter(task => isTaskOverdue(task)).length
+  return { total, open, overdue }
+})
 
 function getLabelColor(task: Task): string {
   const color = task.labels?.[0]?.color || task.label?.color || 'development'
   return `label-${color}`
 }
+
+function getTaskAriaLabel(task: Task): string {
+  const time = task.dueTime ? task.dueTime.slice(0, 5) : '12:00'
+  const status = task.completed ? 'erledigt' : isTaskOverdue(task) ? 'überfällig' : 'offen'
+  const assignee = task.assignee ? `, zugewiesen an ${task.assignee.name}` : ''
+  return `${task.title}, ${time} Uhr, ${status}${assignee}`
+}
 </script>
 
 <template>
   <div class="timeline-page">
-    <p v-if="taskStore.error" role="alert">{{ taskStore.error }}</p>
+    <div v-if="taskStore.error || weekError" class="error-banner" role="alert">
+      <span>{{ weekError || taskStore.error }}</span>
+      <button type="button" class="retry-btn" @click="loadWeek">Erneut laden</button>
+    </div>
+
     <!-- Header -->
     <div class="page-header">
       <div>
@@ -229,7 +279,7 @@ function getLabelColor(task: Task): string {
       </div>
 
       <button type="button" class="btn-primary" @click="isModalOpen = true">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
           <line x1="12" y1="5" x2="12" y2="19"></line>
           <line x1="5" y1="12" x2="19" y2="12"></line>
         </svg>
@@ -240,21 +290,22 @@ function getLabelColor(task: Task): string {
     <!-- Toolbar: Suche & Filter -->
     <div class="toolbar">
       <div class="search-box">
-        <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+        <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <circle cx="11" cy="11" r="8"></circle>
           <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
         </svg>
-        <input 
-          v-model="searchQuery" 
-          type="text" 
-          placeholder="Tasks durchsuchen ..." 
+        <input
+          v-model="searchQuery"
+          type="text"
+          placeholder="Tasks durchsuchen ..."
+          aria-label="Tasks in der Timeline durchsuchen"
           class="search-input"
         />
       </div>
 
       <div class="filter-actions">
         <div class="select-wrapper">
-          <select v-model="selectedUser" class="filter-select">
+          <select v-model="selectedUser" class="filter-select" aria-label="Nach Person oder Team filtern">
             <option value="Alle">User: Alle</option>
             <option v-for="user in teamStore.users" :key="user.id" :value="user.name">
               {{ user.name }}
@@ -263,101 +314,167 @@ function getLabelColor(task: Task): string {
         </div>
 
         <div class="select-wrapper">
-          <select v-model="selectedLabel" class="filter-select">
+          <select v-model="selectedLabel" class="filter-select" aria-label="Nach Label filtern">
             <option value="Alle">Label: Alle</option>
             <option v-for="label in labelStore.labels" :key="label.id" :value="label.name">
               {{ label.name }}
             </option>
           </select>
         </div>
+
+        <button
+          v-if="hasActiveFilters"
+          type="button"
+          class="reset-filters-btn"
+          @click="resetFilters"
+        >
+          Zurücksetzen
+        </button>
       </div>
     </div>
 
-    <!-- Datums-Navigation -->
+    <!-- Datums-Navigation & Wochenstatus -->
     <div class="timeline-nav-bar">
       <div class="nav-left">
         <div class="nav-controls">
-          <button type="button" class="nav-arrow-btn" @click="prevWeek" title="Vorherige Woche">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5">
+          <button
+            type="button"
+            class="nav-arrow-btn"
+            aria-label="Vorherige Woche"
+            title="Vorherige Woche"
+            @click="prevWeek"
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
               <polyline points="15 18 9 12 15 6"></polyline>
             </svg>
           </button>
-          <button type="button" class="today-btn" @click="goToToday">Heute</button>
-          <button type="button" class="nav-arrow-btn" @click="nextWeek" title="Nächste Woche">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5">
+          <button
+            type="button"
+            class="today-btn"
+            :class="{ 'is-current': isCurrentWeek }"
+            :disabled="isCurrentWeek"
+            @click="goToToday"
+          >
+            Heute
+          </button>
+          <button
+            type="button"
+            class="nav-arrow-btn"
+            aria-label="Nächste Woche"
+            title="Nächste Woche"
+            @click="nextWeek"
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
               <polyline points="9 18 15 12 9 6"></polyline>
             </svg>
           </button>
         </div>
         <strong class="range-label">{{ weekRangeText }}</strong>
       </div>
+
+      <div class="week-stats">
+        <span class="week-stat-pill">
+          <strong>{{ weekSummary.total }}</strong> {{ weekSummary.total === 1 ? 'Task' : 'Tasks' }}
+        </span>
+        <span class="week-stat-pill">
+          <strong>{{ weekSummary.open }}</strong> offen
+        </span>
+        <span v-if="weekSummary.overdue > 0" class="week-stat-pill is-overdue">
+          <strong>{{ weekSummary.overdue }}</strong> überfällig
+        </span>
+      </div>
+    </div>
+
+    <div v-if="isLoadingWeek" class="status-banner">
+      Woche wird geladen ...
+    </div>
+
+    <div v-else-if="filteredTasks.length === 0" class="empty-banner">
+      <span>
+        {{ hasActiveFilters ? 'Keine Tasks passen zu den aktuellen Filtern in dieser Woche.' : 'Keine Tasks in dieser Woche geplant.' }}
+      </span>
+      <button v-if="hasActiveFilters" type="button" class="retry-btn" @click="resetFilters">
+        Filter zurücksetzen
+      </button>
     </div>
 
     <!-- Kalender-Raster -->
     <div class="calendar-card">
-      <!-- Kopfzeile: Wochentage -->
-      <div class="calendar-head">
-        <div class="time-col-header">Zeit</div>
-        <div 
-          v-for="day in weekDays" 
-          :key="day.isoDate"
-          class="day-col-header"
-          :class="{ 'is-today': day.isToday }"
-        >
-          <span class="day-name">{{ day.name }}</span>
-          <span class="day-date">{{ day.formatted }}</span>
-        </div>
-      </div>
-
-      <!-- Zeilen: 08:00 bis 18:00 -->
-      <div class="calendar-body">
-        <div 
-          v-for="slot in timeSlots" 
-          :key="slot" 
-          class="calendar-row"
-        >
-          <!-- Spalte links: Uhrzeit -->
-          <div class="time-label-cell">{{ slot }}</div>
-
-          <!-- 7 Spalten für Mo bis So -->
-          <div 
-            v-for="day in weekDays" 
-            :key="day.isoDate"
-            class="slot-cell"
-            :class="{ 'today-col': day.isToday }"
-          >
-            <!-- Task-Karten in diesem Slot -->
-            <div 
-              v-for="task in getTasksForSlot(day.isoDate, slot)" 
-              :key="task.instanceId"
-              class="timeline-card"
-              :class="[
-                getLabelColor(task),
-                { 'is-overdue': isTaskOverdue(task), 'is-completed': task.completed }
-              ]"
-              @click="openDetail(task)"
+      <div class="calendar-scroll">
+        <div class="calendar-grid">
+          <!-- Kopfzeile: Wochentage -->
+          <div class="calendar-head">
+            <div class="time-col-header">Zeit</div>
+            <div
+              v-for="day in weekDays"
+              :key="day.isoDate"
+              class="day-col-header"
+              :class="{ 'is-today': day.isToday }"
             >
-              <div class="card-main">
-                <span class="card-title">{{ task.title }}</span>
-                <span v-if="task.completed" class="completed-check">
-                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3">
-                    <polyline points="20 6 9 17 4 12"></polyline>
-                  </svg>
+              <div class="day-header-top">
+                <span class="day-name">{{ day.name }}</span>
+                <span v-if="getDayTaskCount(day.isoDate) > 0" class="day-count-badge">
+                  {{ getDayTaskCount(day.isoDate) }}
                 </span>
               </div>
+              <span class="day-date">{{ day.formatted }}</span>
+            </div>
+          </div>
 
-              <div class="card-meta">
-                <span class="time-badge">
-                  <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <polyline points="12 6 12 12 16 14"></polyline>
-                  </svg>
-                  <span>{{ task.dueTime || '12:00' }}</span>
-                </span>
+          <!-- Zeilen: dynamische Zusatzslots + 08:00 bis 18:00 -->
+          <div class="calendar-body">
+            <div
+              v-for="slot in visibleSlots"
+              :key="slot.key"
+              class="calendar-row"
+              :class="{ 'is-edge-row': slot.key === 'before' || slot.key === 'after' }"
+            >
+              <!-- Spalte links: Uhrzeit -->
+              <div class="time-label-cell">{{ slot.label }}</div>
 
-                <span v-if="task.assignee" class="assignee-badge">
-                  {{ task.assignee.initials || task.assignee.name.slice(0, 2).toUpperCase() }}
-                </span>
+              <!-- 7 Spalten für Mo bis So -->
+              <div
+                v-for="day in weekDays"
+                :key="day.isoDate"
+                class="slot-cell"
+                :class="{ 'today-col': day.isToday }"
+              >
+                <!-- Task-Karten in diesem Slot -->
+                <button
+                  v-for="task in getTasksForSlot(day.isoDate, slot.key)"
+                  :key="task.instanceId"
+                  type="button"
+                  class="timeline-card"
+                  :class="[
+                    getLabelColor(task),
+                    { 'is-overdue': isTaskOverdue(task), 'is-completed': task.completed }
+                  ]"
+                  :aria-label="getTaskAriaLabel(task)"
+                  @click="openDetail(task)"
+                >
+                  <div class="card-main">
+                    <span class="card-title">{{ task.title }}</span>
+                    <span v-if="task.completed" class="completed-check" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                      </svg>
+                    </span>
+                  </div>
+
+                  <div class="card-meta">
+                    <span class="time-badge">
+                      <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12 6 12 12 16 14"></polyline>
+                      </svg>
+                      <span>{{ (task.dueTime || '12:00').slice(0, 5) }}</span>
+                    </span>
+
+                    <span v-if="task.assignee" class="assignee-badge" :title="task.assignee.name">
+                      {{ task.assignee.initials || task.assignee.name.slice(0, 2).toUpperCase() }}
+                    </span>
+                  </div>
+                </button>
               </div>
             </div>
           </div>
@@ -366,9 +483,9 @@ function getLabelColor(task: Task): string {
     </div>
 
     <!-- Modals & Drawer -->
-    <TaskDetailDrawer 
-      :is-open="isDrawerOpen" 
-      :task="selectedTask" 
+    <TaskDetailDrawer
+      :is-open="isDrawerOpen"
+      :task="selectedTask"
       @close="closeDrawer"
       @toggle="toggleWeekTask"
       @edit="editTask"
@@ -387,15 +504,61 @@ function getLabelColor(task: Task): string {
 .timeline-page {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
   max-width: 1400px;
   margin: 0 auto;
+}
+
+.error-banner,
+.empty-banner,
+.status-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-size: 0.875rem;
+}
+
+.error-banner {
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  color: #B91C1C;
+}
+
+.empty-banner,
+.status-banner {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  color: #64748B;
+}
+
+.retry-btn,
+.reset-filters-btn {
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  background: #F8FAFC;
+  border: 1px solid #CBD5E1;
+  color: #334155;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.retry-btn:hover,
+.reset-filters-btn:hover {
+  background: #F1F5F9;
+  border-color: #94A3B8;
 }
 
 .page-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .page-title {
@@ -439,7 +602,8 @@ function getLabelColor(task: Task): string {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 12px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
 }
 
@@ -447,7 +611,8 @@ function getLabelColor(task: Task): string {
   display: flex;
   align-items: center;
   gap: 10px;
-  flex: 1;
+  flex: 1 1 240px;
+  min-inline-size: 0;
 }
 
 .search-icon {
@@ -472,6 +637,7 @@ function getLabelColor(task: Task): string {
 .filter-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
@@ -487,7 +653,6 @@ function getLabelColor(task: Task): string {
   font-size: 0.85rem;
   color: #475569;
   font-family: inherit;
-  outline: none;
   cursor: pointer;
   transition: border-color 0.15s;
 }
@@ -501,12 +666,15 @@ function getLabelColor(task: Task): string {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
   padding: 0 4px;
 }
 
 .nav-left {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 16px;
 }
 
@@ -521,8 +689,8 @@ function getLabelColor(task: Task): string {
 }
 
 .nav-arrow-btn {
-  width: 32px;
-  height: 32px;
+  min-inline-size: 32px;
+  min-block-size: 32px;
   border-radius: 8px;
   display: flex;
   align-items: center;
@@ -537,16 +705,24 @@ function getLabelColor(task: Task): string {
 }
 
 .today-btn {
+  min-block-size: 32px;
   padding: 6px 14px;
   font-size: 0.85rem;
   font-weight: 600;
   color: #1E293B;
   border-radius: 8px;
-  transition: background 0.15s;
+  transition: background 0.15s, color 0.15s;
 }
 
-.today-btn:hover {
+.today-btn:hover:not(:disabled) {
   background: #F8FAFC;
+}
+
+.today-btn.is-current,
+.today-btn:disabled {
+  background: var(--primary-light);
+  color: var(--primary);
+  cursor: default;
 }
 
 .range-label {
@@ -555,25 +731,58 @@ function getLabelColor(task: Task): string {
   color: #1E293B;
 }
 
+.week-stats {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.week-stat-pill {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  font-size: 0.8rem;
+  color: #475569;
+}
+
+.week-stat-pill.is-overdue {
+  background: #FEF2F2;
+  border-color: #FECACA;
+  color: #B91C1C;
+}
+
 /* Kalender-Card */
 .calendar-card {
   background: #FFFFFF;
   border: 1px solid #E2E8F0;
   border-radius: 18px;
-  overflow: hidden;
+  overflow: clip;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
 }
 
+.calendar-scroll {
+  overflow-x: auto;
+}
+
+.calendar-grid {
+  min-inline-size: 920px;
+}
+
 .calendar-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: grid;
-  grid-template-columns: 75px repeat(7, minmax(0, 1fr));
+  grid-template-columns: 82px repeat(7, minmax(0, 1fr));
   border-bottom: 1px solid #E2E8F0;
   background: #FFFFFF;
 }
 
 .time-col-header {
-  padding: 16px 12px;
-  font-size: 0.8rem;
+  padding: 14px 10px;
+  font-size: 0.78rem;
   font-weight: 600;
   color: #94A3B8;
   text-align: center;
@@ -584,11 +793,12 @@ function getLabelColor(task: Task): string {
 }
 
 .day-col-header {
-  padding: 14px 12px;
-  min-width: 0;
+  padding: 12px 10px;
+  min-inline-size: 0;
   text-align: center;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 2px;
   border-right: 1px solid #E2E8F0;
   transition: background 0.15s;
@@ -599,7 +809,7 @@ function getLabelColor(task: Task): string {
 }
 
 .day-col-header.is-today {
-  background: #F8FAFF;
+  background: #F5F7FF;
   border-bottom: 3px solid var(--primary);
 }
 
@@ -607,14 +817,34 @@ function getLabelColor(task: Task): string {
   color: var(--primary);
 }
 
+.day-header-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .day-name {
-  font-size: 0.95rem;
+  font-size: 0.92rem;
   font-weight: 700;
   color: #1E293B;
 }
 
+.day-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #EEF2FF;
+  color: var(--primary);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
 .day-date {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: #94A3B8;
 }
 
@@ -626,9 +856,13 @@ function getLabelColor(task: Task): string {
 
 .calendar-row {
   display: grid;
-  grid-template-columns: 75px repeat(7, minmax(0, 1fr));
-  min-height: 84px;
+  grid-template-columns: 82px repeat(7, minmax(0, 1fr));
+  min-block-size: 80px;
   border-bottom: 1px solid #F1F5F9;
+}
+
+.calendar-row.is-edge-row {
+  background: #FCFDFF;
 }
 
 .calendar-row:last-child {
@@ -637,7 +871,7 @@ function getLabelColor(task: Task): string {
 
 .time-label-cell {
   padding: 12px 8px;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 600;
   color: #94A3B8;
   border-right: 1px solid #E2E8F0;
@@ -648,11 +882,11 @@ function getLabelColor(task: Task): string {
 .slot-cell {
   border-right: 1px solid #F1F5F9;
   padding: 6px;
-  min-width: 0;
+  min-inline-size: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  min-height: 84px;
+  min-block-size: 80px;
   transition: background 0.15s;
 }
 
@@ -661,31 +895,38 @@ function getLabelColor(task: Task): string {
 }
 
 .slot-cell.today-col {
-  background: #FDFDFF;
+  background: #F9FAFF;
 }
 
 /* Task Kacheln */
 .timeline-card {
+  width: 100%;
+  text-align: left;
   border-radius: 10px;
-  padding: 8px 10px;
+  padding: 7px 9px;
   cursor: pointer;
-  transition: all 0.15s ease;
-  border-left-width: 4px;
-  border-left-style: solid;
+  flex-shrink: 0;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  border-left: 4px solid #6366F1;
   background: #FFFFFF;
   border-top: 1px solid #E2E8F0;
   border-right: 1px solid #E2E8F0;
   border-bottom: 1px solid #E2E8F0;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
 .timeline-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+}
+
+:where(.btn-primary, .nav-arrow-btn, .today-btn, .retry-btn, .reset-filters-btn, .filter-select, .timeline-card):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .timeline-card.is-completed {
-  opacity: 0.65;
+  opacity: 0.68;
   background: #F8FAFC;
 }
 
@@ -696,17 +937,20 @@ function getLabelColor(task: Task): string {
 
 /* Pflichtenheft F015: Rote Fälligkeitsdarstellung bei Überfälligkeit */
 .timeline-card.is-overdue {
-  border-left-color: #EF4444 !important;
-  background: #FEF2F2 !important;
+  border-left-color: #EF4444;
+  background: #FEF2F2;
+  border-top-color: #FECACA;
+  border-right-color: #FECACA;
+  border-bottom-color: #FECACA;
 }
 
 .timeline-card.is-overdue .card-title {
-  color: #B91C1C !important;
+  color: #B91C1C;
   font-weight: 700;
 }
 
 .timeline-card.is-overdue .time-badge {
-  color: #DC2626 !important;
+  color: #DC2626;
   font-weight: 700;
 }
 
@@ -731,6 +975,14 @@ function getLabelColor(task: Task): string {
   border-left-color: #F59E0B;
 }
 
+.timeline-card.is-overdue.label-development,
+.timeline-card.is-overdue.label-schule,
+.timeline-card.is-overdue.label-it,
+.timeline-card.is-overdue.label-design,
+.timeline-card.is-overdue.label-organisation {
+  border-left-color: #EF4444;
+}
+
 .card-main {
   display: flex;
   align-items: flex-start;
@@ -740,15 +992,17 @@ function getLabelColor(task: Task): string {
 }
 
 .card-title {
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 600;
   color: #1E293B;
   line-height: 1.3;
-  overflow: hidden;
+  overflow: clip;
   text-overflow: ellipsis;
   display: -webkit-box;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
+  word-break: break-word;
 }
 
 .completed-check {
@@ -760,7 +1014,8 @@ function getLabelColor(task: Task): string {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 0.72rem;
+  gap: 6px;
+  font-size: 0.71rem;
   color: #64748B;
   margin-top: 4px;
 }
@@ -777,7 +1032,8 @@ function getLabelColor(task: Task): string {
   color: #475569;
   padding: 2px 5px;
   border-radius: 6px;
-  font-size: 0.68rem;
+  font-size: 0.67rem;
   font-weight: 700;
+  flex-shrink: 0;
 }
 </style>
