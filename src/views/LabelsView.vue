@@ -29,9 +29,13 @@ onMounted(() => {
       </button>
     </div>
 
-    <p v-if="labelStore.error" class="error-message">{{ labelStore.error }}</p>
+    <p v-if="labelStore.error" class="error-message" role="alert">{{ labelStore.error }}</p>
 
-    <div class="labels-grid">
+    <div v-if="!labelStore.loading && labelStore.labels.length === 0" class="empty-state">
+      Noch keine Labels vorhanden.
+    </div>
+
+    <div v-else class="labels-grid">
       <LabelCard
         v-for="label in labelStore.labels"
         :key="label.id"
@@ -95,13 +99,27 @@ onMounted(() => {
 }
 
 .error-message {
-  color: #E11D48;
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  color: #B91C1C;
+  padding: 10px 14px;
+  border-radius: 10px;
   font-size: 0.9rem;
+}
+
+.empty-state {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 32px;
+  text-align: center;
+  color: #64748B;
+  font-size: 0.92rem;
 }
 
 .labels-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 24px;
 }
 </style>

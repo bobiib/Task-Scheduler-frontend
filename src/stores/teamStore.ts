@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { User, Team, TeamMember, TeamRole } from '../types/team'
+import { ApiError } from '../api/client'
 import { teamApi, type ApiTeam } from '../api/teamApi'
 
 export const useTeamStore = defineStore('team', () => {
@@ -57,7 +58,11 @@ export const useTeamStore = defineStore('team', () => {
       replaceTeam(updated)
       return true
     } catch (err: unknown) {
-      setError(err, 'Fehler beim Speichern des Teams')
+      if (err instanceof ApiError && err.status === 409) {
+        error.value = 'Mindestens ein Gruppenadmin muss im Team bleiben.'
+      } else {
+        setError(err, 'Fehler beim Speichern des Teams')
+      }
       return false
     }
   }
@@ -162,13 +167,19 @@ export const useTeamStore = defineStore('team', () => {
     return saveMembers(teamId, team.members.map(m => (m.userId === userId ? { ...m, role: newRole } : m)))
   }
 
-  async function deleteTeam(teamId: number): Promise<void> {
+  async function deleteTeam(teamId: number): Promise<boolean> {
     error.value = null
     try {
       await teamApi.deleteTeam(teamId)
       teams.value = teams.value.filter(t => t.id !== teamId)
+      return true
     } catch (err: unknown) {
-      setError(err, 'Fehler beim Löschen des Teams')
+      if (err instanceof ApiError && err.status === 409) {
+        error.value = 'Team kann nicht gelöscht werden, solange noch aktive Tasks zugewiesen sind.'
+      } else {
+        setError(err, 'Fehler beim Löschen des Teams')
+      }
+      return false
     }
   }
 

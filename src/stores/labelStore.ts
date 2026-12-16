@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { LabelColor } from '../types/task'
+import { ApiError } from '../api/client'
 import { labelApi, type ApiLabel } from '../api/labelApi'
 
 export interface LabelItem {
@@ -51,7 +52,11 @@ export const useLabelStore = defineStore('labels', () => {
             const created = await labelApi.createLabel(name.trim(), color)
             labels.value.push(toLabelItem(created))
         } catch (err: unknown) {
-            error.value = err instanceof Error ? err.message : 'Fehler beim Erstellen des Labels'
+            if (err instanceof ApiError && err.status === 409) {
+                error.value = 'Ein Label mit diesem Namen existiert bereits.'
+            } else {
+                error.value = err instanceof Error ? err.message : 'Fehler beim Erstellen des Labels'
+            }
         }
     }
 
@@ -61,7 +66,11 @@ export const useLabelStore = defineStore('labels', () => {
             await labelApi.deleteLabel(id)
             labels.value = labels.value.filter(label => label.id !== id)
         } catch (err: unknown) {
-            error.value = err instanceof Error ? err.message : 'Fehler beim Löschen des Labels'
+            if (err instanceof ApiError && err.status === 409) {
+                error.value = 'Dieses Label wird noch von Tasks verwendet und kann nicht gelöscht werden.'
+            } else {
+                error.value = err instanceof Error ? err.message : 'Fehler beim Löschen des Labels'
+            }
         }
     }
 

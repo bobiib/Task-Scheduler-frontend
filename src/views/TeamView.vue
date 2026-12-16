@@ -16,6 +16,11 @@ const createError = ref('')
 
 const selectedUserToAdd = ref<Record<number, number | ''>>({})
 
+const deleteDialogRef = ref<HTMLDialogElement | null>(null)
+const teamToDelete = ref<Team | null>(null)
+const deleteTeamError = ref('')
+const isDeletingTeam = ref(false)
+
 function isCurrentUserAdmin(team: Team): boolean {
   return teamStore.isTeamAdmin(team, authStore.user?.id)
 }
@@ -82,6 +87,41 @@ async function handleAddMember(teamId: number) {
   await teamStore.addMember(teamId, userId, 'member')
   selectedUserToAdd.value[teamId] = ''
 }
+
+function openDeleteModal(team: Team) {
+  teamToDelete.value = team
+  deleteTeamError.value = ''
+  deleteDialogRef.value?.showModal()
+}
+
+function closeDeleteModal() {
+  if (isDeletingTeam.value) return
+  deleteDialogRef.value?.close()
+  teamToDelete.value = null
+  deleteTeamError.value = ''
+  teamStore.error = null
+}
+
+function onDeleteDialogClick(event: MouseEvent) {
+  if (event.target === deleteDialogRef.value) {
+    closeDeleteModal()
+  }
+}
+
+async function confirmDeleteTeam() {
+  if (!teamToDelete.value || isDeletingTeam.value) return
+  isDeletingTeam.value = true
+  deleteTeamError.value = ''
+
+  const success = await teamStore.deleteTeam(teamToDelete.value.id)
+  isDeletingTeam.value = false
+
+  if (success) {
+    closeDeleteModal()
+  } else {
+    deleteTeamError.value = teamStore.error || 'Team konnte nicht gelöscht werden.'
+  }
+}
 </script>
 
 <template>
@@ -141,7 +181,7 @@ async function handleAddMember(teamId: number) {
       </div>
     </div>
 
-    <div v-if="teamStore.error && !isCreateModalOpen" class="form-error">
+    <div v-if="teamStore.error && !isCreateModalOpen && !teamToDelete" class="form-error">
       {{ teamStore.error }}
     </div>
 
@@ -170,7 +210,7 @@ async function handleAddMember(teamId: number) {
               type="button"
               class="danger-icon-button"
               title="Team löschen"
-              @click="teamStore.deleteTeam(team.id)"
+              @click="openDeleteModal(team)"
             >
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="3 6 5 6 21 6"></polyline>
@@ -209,7 +249,7 @@ async function handleAddMember(teamId: number) {
                   :title="member.role === 'admin' && !teamStore.canDemoteAdmin(team.id, member.userId) ? 'Mindestens ein Gruppenadmin muss bleiben (F014)' : (member.role === 'admin' ? 'Zum Mitglied machen' : 'Zum Admin machen')"
                   @click="teamStore.toggleRole(team.id, member.userId)"
                 >
-                  {{ member.role === 'admin' ? 'Admin entziehen' : 'Zum Admin machen' }}
+                  {{ member.role === 'admin' ? (!teamStore.canDemoteAdmin(team.id, member.userId) ? 'Letzter Admin' : 'Admin entziehen') : 'Zum Admin machen' }}
                 </button>
 
                 <button
@@ -252,6 +292,9 @@ async function handleAddMember(teamId: number) {
                 ＋ Hinzufügen
               </button>
             </div>
+          </div>
+          <div v-else class="readonly-hint">
+            Nur Gruppenadmins können dieses Team bearbeiten.
           </div>
         </div>
       </div>
@@ -353,6 +396,38 @@ async function handleAddMember(teamId: number) {
         </div>
       </div>
     </div>
+
+    <dialog
+      ref="deleteDialogRef"
+      class="modal-dialog confirm-dialog"
+      aria-labelledby="delete-team-title"
+      @cancel.prevent="closeDeleteModal"
+      @click="onDeleteDialogClick"
+    >
+      <div class="modal-header">
+        <h2 id="delete-team-title" class="modal-title">Team löschen</h2>
+        <button type="button" class="close-btn" :disabled="isDeletingTeam" @click="closeDeleteModal">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <p class="modal-desc">
+          Möchtest du das Team <strong>{{ teamToDelete?.name }}</strong> wirklich löschen? Dieser Vorgang kann nicht rückgängig gemacht werden.
+        </p>
+
+        <div v-if="deleteTeamError" class="form-error" role="alert">
+          {{ deleteTeamError }}
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="secondary-button" :disabled="isDeletingTeam" @click="closeDeleteModal">
+          Abbrechen
+        </button>
+        <button type="button" class="danger-button" :disabled="isDeletingTeam" @click="confirmDeleteTeam">
+          {{ isDeletingTeam ? 'Wird gelöscht ...' : 'Team löschen' }}
+        </button>
+      </div>
+    </dialog>
   </div>
 </template>
 
@@ -584,6 +659,14 @@ async function handleAddMember(teamId: number) {
 .danger-icon-button:hover {
   background: #FEE2E2;
   color: #EF4444;
+}
+
+.readonly-hint {
+  padding: 12px 20px;
+  border-top: 1px solid #F1F5F9;
+  background: #FAFBFD;
+  color: #64748B;
+  font-size: 0.78rem;
 }
 
 .members-list {
@@ -992,5 +1075,37 @@ async function handleAddMember(teamId: number) {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
+}
+
+.confirm-dialog {
+  border: none;
+  padding: 0;
+  margin: auto;
+}
+
+.confirm-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+}
+
+.danger-button {
+  background: #EF4444;
+  color: #FFFFFF;
+  border: none;
+  padding: 10px 18px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.danger-button:hover:not(:disabled) {
+  background: #DC2626;
+}
+
+.danger-button:disabled {
+  opacity: 0.65;
+  cursor: wait;
 }
 </style>

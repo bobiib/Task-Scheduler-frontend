@@ -21,8 +21,10 @@ const emit = defineEmits<{
       <button 
         type="button" 
         class="delete-btn" 
+        :disabled="props.taskCount > 0"
+        :title="props.taskCount > 0 ? 'Label wird noch von Tasks verwendet und ist geschützt' : 'Label löschen'"
+        :aria-label="props.taskCount > 0 ? 'Label wird noch verwendet' : 'Label löschen'"
         @click="emit('delete', props.label.id)"
-        aria-label="Delete label"
       >
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5">
           <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -32,7 +34,10 @@ const emit = defineEmits<{
     </div>
 
     <h3 class="label-title">{{ props.label.name }}</h3>
-    <span class="task-count">{{ props.taskCount }} Tasks</span>
+    <span class="task-count">
+      {{ props.taskCount }} {{ props.taskCount === 1 ? 'Task' : 'Tasks' }}
+      <span v-if="props.taskCount > 0" class="protected-hint">· in Verwendung (geschützt)</span>
+    </span>
   </div>
 </template>
 
@@ -106,9 +111,16 @@ const emit = defineEmits<{
   transition: all 0.15s;
 }
 
-.delete-btn:hover {
+.delete-btn:hover:not(:disabled) {
   background-color: #FFE4E6;
   color: #E11D48;
+}
+
+.delete-btn:disabled {
+  background-color: #F8FAFC;
+  border-color: #E2E8F0;
+  color: #CBD5E1;
+  cursor: not-allowed;
 }
 
 .label-title {
@@ -122,5 +134,9 @@ const emit = defineEmits<{
   font-size: 0.85rem;
   color: #94A3B8;
   font-weight: 500;
+}
+
+.protected-hint {
+  color: #64748B;
 }
 </style>
