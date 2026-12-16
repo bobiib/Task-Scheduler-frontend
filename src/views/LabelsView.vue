@@ -29,9 +29,16 @@ onMounted(() => {
       </button>
     </div>
 
-    <p v-if="labelStore.error" class="error-message" role="alert">{{ labelStore.error }}</p>
+    <div v-if="labelStore.error" class="error-message" role="alert">
+      <span>{{ labelStore.error }}</span>
+      <button type="button" class="retry-btn" @click="labelStore.fetchLabels">Wiederholen</button>
+    </div>
 
-    <div v-if="!labelStore.loading && labelStore.labels.length === 0" class="empty-state">
+    <div v-if="labelStore.loading" class="empty-state">
+      Labels werden geladen ...
+    </div>
+
+    <div v-else-if="labelStore.labels.length === 0" class="empty-state">
       Noch keine Labels vorhanden.
     </div>
 
@@ -99,12 +106,31 @@ onMounted(() => {
 }
 
 .error-message {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   background: #FEF2F2;
   border: 1px solid #FECACA;
   color: #B91C1C;
   padding: 10px 14px;
   border-radius: 10px;
   font-size: 0.9rem;
+}
+
+.retry-btn {
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  background: #FFFFFF;
+  border: 1px solid #FCA5A5;
+  color: #991B1B;
+  white-space: nowrap;
+}
+
+.retry-btn:hover {
+  background: #FEE2E2;
 }
 
 .empty-state {

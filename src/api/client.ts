@@ -31,7 +31,12 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
         headers.set('Authorization', `Bearer ${token}`)
     }
 
-    const response = await fetch(url, { ...options, headers })
+    let response: Response
+    try {
+        response = await fetch(url, { ...options, headers })
+    } catch {
+        throw new ApiError(0, 'Server nicht erreichbar. Bitte Verbindung prüfen.')
+    }
 
     if (!response.ok) {
         let errorMessage = ''

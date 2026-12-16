@@ -181,11 +181,16 @@ async function confirmDeleteTeam() {
       </div>
     </div>
 
-    <div v-if="teamStore.error && !isCreateModalOpen && !teamToDelete" class="form-error">
-      {{ teamStore.error }}
+    <div v-if="teamStore.error && !isCreateModalOpen && !teamToDelete" class="error-banner" role="alert">
+      <span>{{ teamStore.error }}</span>
+      <button type="button" class="retry-btn" @click="teamStore.fetchTeams">Wiederholen</button>
     </div>
 
-    <div v-if="activeTab === 'teams'" class="teams-section">
+    <div v-if="teamStore.loading" class="empty-state">
+      Teams werden geladen ...
+    </div>
+
+    <div v-else-if="activeTab === 'teams'" class="teams-section">
       <div v-if="filteredTeams.length === 0" class="empty-state">
         <p>Keine Teams gefunden.</p>
       </div>
@@ -310,6 +315,10 @@ async function confirmDeleteTeam() {
         </div>
 
         <div class="persons-table-body">
+          <div v-if="filteredUsers.length === 0" class="persons-empty">
+            Keine Personen gefunden.
+          </div>
+
           <div
             v-for="user in filteredUsers"
             :key="user.id"
@@ -1060,6 +1069,43 @@ async function confirmDeleteTeam() {
 
 .form-input:focus {
   border-color: #5243E0;
+}
+
+.error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  color: #B91C1C;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  margin-bottom: 16px;
+}
+
+.retry-btn {
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: #FFFFFF;
+  border: 1px solid #FCA5A5;
+  color: #991B1B;
+  white-space: nowrap;
+}
+
+.retry-btn:hover {
+  background: #FEE2E2;
+}
+
+.empty-state,
+.persons-empty {
+  padding: 28px;
+  text-align: center;
+  color: #64748B;
+  font-size: 0.9rem;
 }
 
 .form-error {

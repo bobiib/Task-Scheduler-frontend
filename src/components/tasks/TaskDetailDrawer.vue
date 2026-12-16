@@ -10,6 +10,7 @@ const props = defineProps<{
 }>()
 const reminders = ref<TaskReminder[]>([])
 const isLoadingReminders = ref(false)
+const remindersError = ref('')
 
 const emit = defineEmits<{
   (e: 'close'): void
@@ -30,10 +31,12 @@ const isOverdue = computed(() => (props.task ? isTaskOverdue(props.task) : false
 
 async function loadReminders(taskId: number) {
   isLoadingReminders.value = true
+  remindersError.value = ''
   try {
     reminders.value = await taskApi.getTaskReminders(taskId)
   } catch {
     reminders.value = []
+    remindersError.value = 'Erinnerungen konnten nicht geladen werden.'
   } finally {
     isLoadingReminders.value = false
   }
@@ -144,6 +147,10 @@ function calculateReminderTime(dueDateStr: string, dueTimeStr: string | null | u
 
           <div v-if="isLoadingReminders" class="reminders-loading">
             Erinnerungen werden geladen...
+          </div>
+
+          <div v-else-if="remindersError" class="reminder-error" role="alert">
+            {{ remindersError }}
           </div>
 
           <div v-else-if="reminders.length > 0" class="reminders-list">
@@ -426,6 +433,12 @@ function calculateReminderTime(dueDateStr: string, dueTimeStr: string | null | u
   font-size: 0.82rem;
   color: #94A3B8;
   font-style: italic;
+  padding: 4px 0;
+}
+
+.reminder-error {
+  font-size: 0.82rem;
+  color: #B91C1C;
   padding: 4px 0;
 }
 </style>

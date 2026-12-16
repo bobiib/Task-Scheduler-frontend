@@ -99,7 +99,10 @@ function deleteTask(id: number) {
       <button type="button" class="primary-button" @click="isCreateModalOpen = true">＋ Neuer Task</button>
     </div>
 
-    <p v-if="taskStore.error" class="error-message">{{ taskStore.error }}</p>
+    <div v-if="taskStore.error" class="error-banner" role="alert">
+      <span>{{ taskStore.error }}</span>
+      <button type="button" class="retry-btn" @click="taskStore.fetchTasks">Wiederholen</button>
+    </div>
 
     <dl class="alltasks-summary" aria-label="Aufgabenübersicht">
       <div class="summary-open">
@@ -182,8 +185,11 @@ function deleteTask(id: number) {
       </div>
     </div>
 
-    <p v-if="taskStore.loading">Tasks werden geladen...</p>
-    <p v-else-if="filteredTasks.length === 0">Keine Tasks gefunden.</p>
+    <div v-if="taskStore.loading" class="state-banner">Tasks werden geladen ...</div>
+    <div v-else-if="filteredTasks.length === 0" class="state-banner">
+      <span>{{ hasActiveFilters ? 'Keine Tasks passen zu den aktuellen Filtern.' : 'Keine Tasks gefunden.' }}</span>
+      <button v-if="hasActiveFilters" type="button" class="retry-btn" @click="resetFilters">Filter zurücksetzen</button>
+    </div>
     <div v-else-if="viewMode === 'grid'" class="task-grid">
       <TaskCard 
         v-for="task in filteredTasks" 
@@ -329,6 +335,45 @@ function deleteTask(id: number) {
 .primary-button:hover {
   background: #4333D0;
   transform: translateY(-1px);
+}
+
+.error-banner,
+.state-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-size: 0.875rem;
+  margin-bottom: 18px;
+}
+
+.error-banner {
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  color: #B91C1C;
+}
+
+.state-banner {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  color: #64748B;
+}
+
+.retry-btn {
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  background: #F8FAFC;
+  border: 1px solid #CBD5E1;
+  color: #334155;
+  white-space: nowrap;
+}
+
+.retry-btn:hover {
+  background: #F1F5F9;
 }
 
 .alltasks-summary {
